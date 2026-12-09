@@ -2,7 +2,7 @@
   "name": "RCSC Stock",
   "short_name": "RCSC Stock",
   "description": "Gestion de stock et logistique vestiaire",
-  "start_url": "./index.html",
+  "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#121212",
