@@ -12,32 +12,22 @@
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-512.png">
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #121212;
-    }
-    iframe {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      border: none;
-    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background-color: #121212; }
+    iframe { position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: none; }
   </style>
 </head>
 <body>
   <iframe 
-    src="https://script.google.com/macros/s/AKfycbyq1aUJsWNRsXZugDRFWNb9KcWYY0gJYaEP9lZxuRlvaaeVZu0WpVUuAzb5bs3273y0/exec" 
+    id="appFrame"
     allow="camera; microphone; geolocation; clipboard-read; clipboard-write"
     allowfullscreen>
   </iframe>
+
+  <script>
+    const baseUrl = "https://script.google.com/macros/s/AKfycbyq1aUJsWNRsXZugDRFWNb9KcWYY0gJYaEP9lZxuRlvaaeVZu0WpVUuAzb5bs3273y0/exec";
+    // Transmet automatiquement ?code=..., ?liste=..., ?section=... à l'application
+    document.getElementById("appFrame").src = baseUrl + window.location.search;
+  </script>
 </body>
 </html>
