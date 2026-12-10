@@ -2,98 +2,412 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>RCSC · Kitman</title>
 <style>
 :root{
-  --bg:#0b0b0d;
-  --sf:#151518;
+  --bg:#09090b;
+  --sf:#141418;
+  --sf-hi:#1c1c22;
   --tx:#f5f5f7;
-  --mu:#9a9aa2;
-  --ln:#26262b;
-  --hd:#050506;
+  --mu:#94949e;
+  --ln:#26262e;
+  --hd:#050507;
   --ac:#f5f5f7;
-  --ac-tx:#0b0b0d;
+  --ac-tx:#09090b;
   --gold:#d9b45b;
-  --bad:#ff6b6b;
+  --gold-dim:rgba(217,180,91,.14);
+  --bad:#ff5c5c;
+  --ok:#34c759;
+  --nav-h:68px;
 }
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;color-scheme:dark}
+
+/* Mode Haute Luminosité (plein soleil) */
+body.sun{
+  --bg:#f2f2f5;
+  --sf:#ffffff;
+  --sf-hi:#e8e8ee;
+  --tx:#111115;
+  --mu:#575763;
+  --ln:#d4d4dc;
+  --ac:#111115;
+  --ac-tx:#ffffff;
+  --gold:#a87e1e;
+  --gold-dim:rgba(168,126,30,.14);
+  --bad:#d92d20;
+  --ok:#16a34a;
+  color-scheme:light;
+}
+body.sun .bottomNav{background:rgba(255,255,255,.95)}
+body.sun .stickyProg{background:rgba(242,242,245,.94)}
+body.sun #topBtn{background:rgba(255,255,255,.95)}
+body.sun .chk.done{background:rgba(22,163,74,.11);border-color:rgba(22,163,74,.4)}
+body.sun .chk input:checked+span{color:#2e6b43}
+body.sun .skelBox{background:linear-gradient(90deg,#e4e4ec 25%,#d5d5df 50%,#e4e4ec 75%);background-size:200% 100%}
+body.sun .act.on{background:#111115;color:#ffffff}
+body.sun .ptBig{background:#111115;color:#ffffff}
+body.sun .ptBig.stop{background:#c62828;color:#ffffff}
+body.sun #toast{background:#1c1c24;color:#ffffff}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  margin:0;background:var(--bg);color:var(--tx);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;color-scheme:dark;
+  padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 16px);
+  transition:background .2s ease,color .2s ease;
+}
 header{
-  position:sticky;top:0;z-index:5;color:#fff;padding:13px 16px;
-  display:flex;align-items:center;gap:12px;
+  position:sticky;top:0;z-index:20;color:#fff;padding:12px 16px;
+  display:flex;align-items:center;gap:10px;
   background:repeating-linear-gradient(-45deg,#070709,#070709 14px,#131317 14px,#131317 28px);
-  border-bottom:2px solid var(--gold);box-shadow:0 2px 10px rgba(0,0,0,.45)
+  border-bottom:2px solid #d9b45b;box-shadow:0 4px 20px rgba(0,0,0,.55)
 }
-header h1{font-size:16px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;line-height:1.25;margin:0;flex:1}
-.clubTag{font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--gold);display:block;margin-bottom:1px}
-#back,#homeBtn{display:none;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.06);color:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;font-weight:600}
-main{max-width:560px;margin:auto;padding:0 0 44px}
+header h1{font-size:16px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;line-height:1.25;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clubTag{font-size:10px;font-weight:800;letter-spacing:.14em;color:#d9b45b;display:block;margin-bottom:1px}
+.hdrBtn{
+  display:none;align-items:center;gap:6px;
+  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);
+  color:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;font-weight:700;
+  transition:transform .12s ease,background .15s ease;
+}
+.hdrBtn:active{transform:scale(.95);background:rgba(255,255,255,.15)}
+.sunBtn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:34px;height:34px;padding:0;border-radius:50%;
+  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#d9b45b;flex:none;
+  transition:transform .12s ease,background .15s ease;
+}
+.sunBtn:active{transform:scale(.9)}
+body.sun .sunBtn{background:#d9b45b;color:#09090b;border-color:#d9b45b}
+
+/* Bannière Hors ligne / Réseau faible */
+.netBanner{
+  display:none;align-items:center;justify-content:center;gap:8px;
+  position:sticky;top:var(--hdr-base, 58px);z-index:19;
+  padding:8px 16px;font-size:12.5px;font-weight:800;letter-spacing:.02em;
+  background:#b45309;color:#fff;border-bottom:1px solid rgba(255,255,255,.22);
+  box-shadow:0 4px 12px rgba(0,0,0,.35);
+}
+.netBanner.show{display:flex}
+.netBanner.back{background:#15803d}
+.netBanner svg{width:15px;height:15px;flex:none}
+
+main{max-width:600px;margin:auto;padding:0 0 24px}
 button{touch-action:manipulation;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2.5px solid var(--gold);outline-offset:2px}
 
-/* Pointage en bannière pleine largeur sur l'accueil */
-#ptBtn{
-  display:block;width:calc(100% - 32px);margin:14px 16px 0;padding:14px 16px;
-  border-radius:12px;border:1.5px solid var(--gold);background:var(--sf);color:var(--tx);
-  font:inherit;font-size:15px;font-weight:800;text-align:center;
+/* Animations de transition d'écran */
+.viewAnim{animation:fadeSlide .18s ease-out}
+@keyframes fadeSlide{
+  from{opacity:.4;transform:translateY(4px)}
+  to{opacity:1;transform:translateY(0)}
 }
-#ptBtn.on{background:var(--gold);color:#0b0b0d;box-shadow:0 2px 10px rgba(217,180,91,.25)}
 
-.navGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 16px 4px}
-.navGrid .act{margin:0;text-align:center;padding:13px 10px;font-size:14px}
-#q{display:block;width:calc(100% - 32px);margin:14px 16px;padding:14px 16px;font-size:16px;border:1.5px solid var(--ln);border-radius:12px;background:var(--sf);color:var(--tx)}
-.art{display:flex;align-items:center;gap:14px;padding:13px 16px;background:var(--sf);border-bottom:1px solid var(--ln);width:100%;border-left:0;border-right:0;border-top:0;text-align:left;color:var(--tx);font:inherit}
-.art:active{background:var(--bg)}
-.art img,.art .ph{width:54px;height:54px;border-radius:10px;object-fit:contain;background:var(--bg);border:1px solid var(--ln);flex:none}
-.art .n{flex:1;font-size:15px;font-weight:600;line-height:1.3}
-.art .tot{font-size:21px;font-weight:800;color:var(--tx);font-variant-numeric:tabular-nums}
-#photo{display:none;width:100%;max-height:250px;object-fit:contain;background:var(--sf);padding:12px;border-bottom:1px solid var(--ln)}
-.row{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--sf);border-bottom:1px solid var(--ln)}
-.t{width:84px;font-size:32px;font-weight:800;letter-spacing:-.02em}
-.b{width:58px;height:58px;border-radius:50%;border:2px solid var(--ac);background:none;color:var(--ac);font-size:30px;font-weight:700;line-height:1}
-.b:active{background:var(--ac);color:var(--ac-tx)}
-.row input{flex:1;min-width:0;height:58px;text-align:center;font-size:30px;font-weight:800;border:0;border-bottom:2px solid var(--ln);background:none;color:var(--tx);border-radius:0;-moz-appearance:textfield}
+/* Squelettes de chargement animés (Skeletons) */
+.skelCard{
+  display:flex;align-items:center;gap:14px;padding:12px 14px;
+  margin:0 16px 10px;background:var(--sf);border:1px solid var(--ln);border-radius:14px;
+}
+.skelCard.compact{padding:14px 16px;margin-bottom:12px}
+.skelBox{
+  background:linear-gradient(90deg,#1a1a20 25%,#26262f 50%,#1a1a20 75%);
+  background-size:200% 100%;
+  animation:shimmer 1.3s infinite linear;
+  border-radius:8px;
+}
+@keyframes shimmer{
+  0%{background-position:200% 0}
+  100%{background-position:-200% 0}
+}
+
+/* Notification Toast flottante */
+#toast{
+  position:fixed;left:50%;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 14px);
+  transform:translate(-50%, 16px);opacity:0;pointer-events:none;z-index:50;
+  display:flex;align-items:center;gap:8px;
+  padding:10px 16px;border-radius:999px;
+  background:#1c1c24;color:#fff;border:1px solid var(--ln);
+  box-shadow:0 8px 24px rgba(0,0,0,.65);
+  font-size:13px;font-weight:700;white-space:nowrap;max-width:90vw;
+  transition:opacity .2s ease,transform .2s ease,border-color .2s ease;
+}
+#toast.show{opacity:1;transform:translate(-50%, 0)}
+#toast.ok{border-color:#d9b45b;color:#fff}
+#toast.warn{border-color:#f59e0b;background:#291d08;color:#fde68a}
+#toast.err{border-color:#ff5c5c;background:#2a1215;color:#ffd6d6}
+#toast .dot{width:8px;height:8px;border-radius:50%;background:#d9b45b;flex:none}
+#toast.warn .dot{background:#f59e0b}
+#toast.err .dot{background:#ff5c5c}
+
+/* Bouton Remonter en haut */
+#topBtn{
+  position:fixed;right:16px;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 16px);
+  width:44px;height:44px;border-radius:50%;border:1.5px solid var(--gold);
+  background:rgba(20,20,24,.94);color:var(--gold);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 6px 20px rgba(0,0,0,.65);z-index:25;
+  opacity:0;pointer-events:none;transform:translateY(12px);
+  transition:opacity .2s ease,transform .2s ease,background .15s ease;
+}
+#topBtn.show{opacity:1;pointer-events:auto;transform:translateY(0)}
+#topBtn:active{transform:scale(.9);background:var(--gold);color:#09090b}
+
+/* Barre de navigation inférieure fixe */
+.bottomNav{
+  position:fixed;bottom:0;left:0;right:0;z-index:30;
+  height:calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+  padding-bottom:env(safe-area-inset-bottom, 0px);
+  background:rgba(12,12,15,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-top:1px solid var(--ln);
+  display:flex;justify-content:center;
+}
+.bottomNavInner{
+  width:100%;max-width:600px;display:grid;grid-template-columns:repeat(4,1fr);height:var(--nav-h);
+}
+.navTab{
+  border:0;background:none;color:var(--mu);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  font:inherit;font-size:11px;font-weight:700;letter-spacing:.02em;
+  position:relative;transition:color .15s ease,transform .1s ease;
+}
+.navTab:active{transform:scale(.92)}
+.navTab svg{width:22px;height:22px;stroke-width:2;transition:transform .15s ease}
+.navTab.active{color:var(--gold)}
+.navTab.active svg{transform:translateY(-1px)}
+.navTab.active::before{
+  content:"";position:absolute;top:0;left:24%;right:24%;height:2.5px;
+  background:var(--gold);border-radius:0 0 4px 4px;
+}
+.navBadge{
+  position:absolute;top:7px;right:calc(50% - 18px);
+  min-width:16px;height:16px;padding:0 4px;border-radius:999px;
+  background:var(--gold);color:#09090b;font-size:10px;font-weight:900;
+  display:none;align-items:center;justify-content:center;
+}
+.navBadge.bad{background:var(--bad);color:#fff}
+
+/* Point vert actif sur l'onglet Heures */
+.navDot{
+  position:absolute;top:8px;right:calc(50% - 15px);
+  width:10px;height:10px;border-radius:50%;
+  background:var(--ok);border:2px solid var(--bg);
+  display:none;
+  animation:pulseDot 2s infinite ease-in-out;
+}
+@keyframes pulseDot{
+  0%,100%{box-shadow:0 0 0 0 rgba(52,199,89,.65)}
+  50%{box-shadow:0 0 0 5px rgba(52,199,89,0)}
+}
+
+/* Bannière Pointage sur l'accueil */
+#ptBtn{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  width:calc(100% - 32px);margin:14px 16px 0;padding:14px 16px;
+  border-radius:14px;border:1.5px solid var(--gold);background:var(--sf);color:var(--tx);
+  font:inherit;font-size:14px;font-weight:800;text-align:left;
+  box-shadow:0 4px 14px rgba(0,0,0,.15);transition:transform .12s ease,background .15s ease;
+}
+#ptBtn:active{transform:scale(.98)}
+#ptBtn.on{background:#d9b45b;color:#09090b;border-color:#d9b45b;box-shadow:0 4px 16px rgba(217,180,91,.28)}
+#ptBtn .ptLeft{display:flex;align-items:center;gap:10px}
+#ptBtn svg{width:20px;height:20px;flex:none}
+.liveBadge{
+  display:inline-block;padding:2px 7px;border-radius:999px;
+  background:rgba(9,9,11,.18);font-size:12px;font-weight:900;font-variant-numeric:tabular-nums;margin-left:4px;
+}
+
+/* Grille d'accès rapide avec icônes */
+.navGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 16px 4px}
+.tileBtn{
+  display:flex;align-items:center;gap:10px;
+  padding:13px 12px;border-radius:14px;border:1px solid var(--ln);
+  background:var(--sf);color:var(--tx);font:inherit;font-size:13.5px;font-weight:700;text-align:left;
+  box-shadow:0 2px 8px rgba(0,0,0,.12);transition:transform .12s ease,border-color .15s ease,background .15s ease;
+}
+.tileBtn:active{transform:scale(.96);background:var(--sf-hi);border-color:var(--gold)}
+.tileIcon{
+  width:34px;height:34px;border-radius:10px;background:var(--gold-dim);color:var(--gold);
+  display:flex;align-items:center;justify-content:center;flex:none;
+}
+.tileIcon svg{width:18px;height:18px}
+
+/* Barres de recherche avec bouton d'effacement × */
+.searchWrap{position:relative;margin:14px 16px}
+.searchWrap svg.sIcon{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--mu);pointer-events:none}
+.searchWrap input{
+  display:block;width:100%;padding:13px 40px 13px 42px;font-size:15px;
+  border:1.5px solid var(--ln);border-radius:14px;background:var(--sf);color:var(--tx);
+  transition:border-color .15s ease;
+}
+.searchWrap input:focus{border-color:var(--gold)}
+.searchWrap input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.clrBtn{
+  position:absolute;right:10px;top:50%;transform:translateY(-50%);
+  width:26px;height:26px;border-radius:50%;border:0;
+  background:var(--gold-dim);color:var(--gold);
+  font-size:16px;font-weight:800;line-height:1;
+  display:none;align-items:center;justify-content:center;
+}
+.clrBtn.show{display:flex}
+.clrBtn:active{transform:translateY(-50%) scale(.9);background:var(--gold);color:#09090b}
+
+.art{
+  display:flex;align-items:center;gap:14px;padding:12px 14px;
+  margin:0 16px 10px;width:calc(100% - 32px);
+  background:var(--sf);border:1px solid var(--ln);border-radius:14px;
+  text-align:left;color:var(--tx);font:inherit;
+  box-shadow:0 2px 8px rgba(0,0,0,.12);
+  transition:transform .12s ease,background .15s ease,border-color .15s ease;
+}
+.art:active{transform:scale(.98);background:var(--sf-hi);border-color:var(--gold)}
+.art img,.art .ph{width:52px;height:52px;border-radius:10px;object-fit:contain;background:var(--bg);border:1px solid var(--ln);flex:none}
+.art .ph{display:flex;align-items:center;justify-content:center;color:var(--mu)}
+.art .n{flex:1;font-size:14.5px;font-weight:700;line-height:1.3}
+.art .tot{font-size:20px;font-weight:800;color:var(--tx);font-variant-numeric:tabular-nums;padding-left:4px}
+.art .tot.allDone{color:var(--gold)}
+.art .bad{background:rgba(255,92,92,.16);color:var(--bad);border:1px solid rgba(255,92,92,.4);border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;padding:3px 8px;flex:none}
+
+/* Espacement dédié pour la vue Check-lists match */
+#lstCards{margin-top:16px}
+#lstCards .art{padding:15px 16px;margin-bottom:12px}
+
+/* Fiche Article */
+#photo{display:none;width:calc(100% - 32px);margin:14px 16px 4px;max-height:230px;object-fit:contain;background:var(--sf);padding:12px;border:1px solid var(--ln);border-radius:16px}
+.row{
+  display:flex;align-items:center;gap:12px;padding:12px 14px;
+  margin:10px 16px 0;background:var(--sf);border:1px solid var(--ln);border-radius:14px;
+}
+.t{width:80px;font-size:28px;font-weight:800;letter-spacing:-.02em}
+.b{
+  width:52px;height:52px;border-radius:14px;border:1.5px solid var(--ln);
+  background:var(--bg);color:var(--tx);font-size:26px;font-weight:700;line-height:1;
+  user-select:none;-webkit-user-select:none;
+  transition:transform .1s ease,background .15s ease,border-color .15s ease;
+}
+.b:active{transform:scale(.92);background:var(--gold);color:#09090b;border-color:var(--gold)}
+.row input{flex:1;min-width:0;height:52px;text-align:center;font-size:28px;font-weight:800;border:0;border-bottom:2px solid var(--ln);background:none;color:var(--tx);border-radius:0;-moz-appearance:textfield}
 .row input::-webkit-outer-spin-button,.row input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-#total{padding:18px 16px 6px;font-size:17px;color:var(--mu)}
-#total b{color:var(--tx);font-size:25px}
-#status{min-height:22px;padding:8px 16px 0;font-size:14px;color:var(--mu);font-weight:600}
-#status.err{color:var(--bad)}
-.v{padding:4px 16px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mu)}
-.empty{padding:20px 16px;color:var(--mu)}
-.art .bad{background:var(--bad);color:#111;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;padding:3px 9px;flex:none}
-#alert{display:none;width:calc(100% - 32px);margin:14px 16px 0;padding:14px 16px;border:0;border-radius:12px;background:#c62828;color:#fff;font:inherit;font-size:15px;font-weight:700;text-align:left}
-#flAlert{display:none;width:calc(100% - 32px);margin:10px 16px 0;padding:12px 16px;border:1.5px solid var(--gold);border-radius:12px;background:var(--sf);color:var(--gold);font:inherit;font-size:14px;font-weight:800;text-align:left}
+#total{padding:16px 16px 4px;font-size:16px;color:var(--mu)}
+#total b{color:var(--gold);font-size:24px}
+.v{padding:18px 16px 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);text-align:center}
+.empty{padding:24px 16px;color:var(--mu);text-align:center;font-size:14px}
 .t small{display:block;font-size:11px;font-weight:600;letter-spacing:0;color:var(--mu)}
+.row.low{border-color:rgba(255,92,92,.45)}
 .row.low input{color:var(--bad)}
-.ord{padding:12px 16px;background:var(--sf);border-bottom:1px solid var(--ln)}
-.ord>b{display:block;margin-bottom:6px}
-.ord div{display:flex;justify-content:space-between;gap:8px;font-size:15px;padding:3px 0}
+
+/* Alertes */
+#alert,#flAlert{
+  display:none;align-items:center;gap:10px;
+  width:calc(100% - 32px);margin:12px 16px 0;padding:13px 15px;
+  border-radius:14px;font:inherit;font-size:14px;font-weight:800;text-align:left;
+  transition:transform .12s ease;
+}
+#alert:active,#flAlert:active{transform:scale(.98)}
+#alert{border:1px solid rgba(255,92,92,.5);background:linear-gradient(135deg,#b71c1c,#8e1414);color:#fff}
+#flAlert{border:1.5px solid var(--gold);background:var(--sf);color:var(--gold)}
+
+/* Commandes */
+.ord{margin:12px 16px 0;padding:14px 16px;background:var(--sf);border:1px solid var(--ln);border-radius:14px}
+.ord>b{display:block;margin-bottom:8px;color:var(--gold);font-size:15px}
+.ord div{display:flex;justify-content:space-between;gap:8px;font-size:14.5px;padding:4px 0;border-bottom:1px solid var(--ln)}
+.ord div:last-child{border-bottom:0}
 .ord small{color:var(--mu)}
-#ordText{display:block;width:calc(100% - 32px);height:150px;margin:12px 16px;padding:10px;font:13px monospace;background:var(--sf);color:var(--tx);border:1px solid var(--ln);border-radius:8px}
-.act{display:inline-block;margin:10px 0 0 16px;padding:12px 16px;border-radius:12px;border:1.5px solid var(--ln);background:var(--sf);color:var(--tx);font:inherit;font-size:15px;font-weight:700;text-decoration:none}
-.act.on{background:#111113;color:#ffffff;border-color:var(--gold);box-shadow:0 2px 8px rgba(0,0,0,.4)}
-.act.gold{border-color:var(--gold);background:var(--gold);color:#0b0b0d}
-.chk{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;background:var(--sf);border-bottom:1px solid var(--ln);font-size:16px;line-height:1.35}
-.chk input{width:26px;height:26px;flex:none;accent-color:var(--gold);margin:0}
-.chk small{display:block;color:var(--mu);font-size:13px;margin-top:3px}
-.chk input:checked+span{color:var(--mu);text-decoration:line-through}
-h3{margin:20px 16px 8px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--mu)}
-#lstHead{padding:14px 16px 4px;font-size:18px;color:var(--mu)}
-#lstHead b{color:var(--tx);font-size:26px}
-#barBox{height:6px;margin:0 16px 4px;background:var(--ln);border-radius:3px}
-#bar{height:6px;width:0;background:var(--gold);border-radius:3px}
-.hl{display:flex;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid var(--ln);background:var(--sf);font-size:15px}
+#ordText{display:block;width:calc(100% - 32px);height:140px;margin:14px 16px;padding:12px;font:13px monospace;background:var(--sf);color:var(--tx);border:1px solid var(--ln);border-radius:12px}
+
+/* Boutons d'action */
+.act{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  margin:10px 0 0 16px;padding:12px 16px;border-radius:12px;
+  border:1.5px solid var(--ln);background:var(--sf);color:var(--tx);
+  font:inherit;font-size:14px;font-weight:700;text-decoration:none;
+  transition:transform .12s ease,background .15s ease;
+}
+.act:active{transform:scale(.96)}
+.act.on{background:#111113;color:#ffffff;border-color:var(--gold);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.act.gold{border-color:#d9b45b;background:#d9b45b;color:#09090b}
+
+/* Check-lists, bandeau sticky & mini-compteurs de section */
+.chk{
+  display:flex;gap:14px;align-items:flex-start;padding:13px 14px;
+  margin:0 16px 8px;background:var(--sf);border:1px solid var(--ln);border-radius:12px;
+  font-size:15px;line-height:1.35;
+  transition:background .18s ease,border-color .18s ease,opacity .18s ease;
+}
+.chk.done{
+  background:rgba(52,199,89,.08);
+  border-color:rgba(52,199,89,.32);
+  opacity:.72;
+}
+.chk input{width:24px;height:24px;flex:none;accent-color:var(--ok);margin:0}
+.chk small{display:block;color:var(--mu);font-size:12.5px;margin-top:3px}
+.chk input:checked+span{color:#8eb897;text-decoration:line-through;text-decoration-thickness:1.5px}
+
+.secHdr{
+  margin:18px 16px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);
+}
+.secBadge{
+  padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;
+  background:var(--sf);border:1px solid var(--ln);color:var(--mu);font-variant-numeric:tabular-nums;
+}
+.secBadge.ok{background:rgba(52,199,89,.15);border-color:rgba(52,199,89,.45);color:var(--ok)}
+h3{margin:18px 16px 8px;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--gold)}
+
+.stickyProg{
+  position:sticky;top:var(--hdr-h, 58px);z-index:15;
+  background:rgba(9,9,11,.92);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  padding:11px 16px 12px;
+  border-bottom:1px solid var(--ln);
+  box-shadow:0 4px 14px rgba(0,0,0,.35);
+}
+.stickyTop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:7px}
+.stickyRight{display:flex;align-items:center;gap:10px}
+#lstHead,#flHead{font-size:15px;color:var(--mu)}
+#lstHead b,#flHead b{color:var(--tx);font-size:22px;font-variant-numeric:tabular-nums}
+#lstPct{font-size:13px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.miniPill{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:40px;padding:10px 15px;border-radius:999px;border:1.5px solid var(--ln);
+  background:var(--sf);color:var(--tx);font:inherit;font-size:13.5px;font-weight:800;
+  transition:transform .1s ease,background .15s ease,border-color .15s ease;
+}
+.miniPill:active{transform:scale(.95)}
+.miniPill.on{background:var(--gold);color:#09090b;border-color:var(--gold)}
+.miniPill.gold{background:#d9b45b;color:#09090b;border-color:#d9b45b}
+
+#barBox{height:8px;background:var(--ln);border-radius:999px;overflow:hidden}
+#bar{height:8px;width:0;background:var(--ok);border-radius:999px;transition:width .28s ease,background .25s ease,box-shadow .25s ease}
+#bar.complete{
+  background:linear-gradient(90deg,#c8a24a,#f2d27a,#d9b45b);
+  box-shadow:0 0 12px rgba(217,180,91,.7);
+}
+.doneBanner{
+  display:none;align-items:center;gap:10px;
+  margin:12px 16px 4px;padding:12px 15px;border-radius:14px;
+  background:linear-gradient(135deg,rgba(217,180,91,.2),rgba(217,180,91,.07));
+  border:1.5px solid var(--gold);color:var(--gold);
+  font-size:14px;font-weight:800;
+  animation:popIn .25s cubic-bezier(.2,.9,.3,1.2);
+}
+.doneBanner.show{display:flex}
+@keyframes popIn{
+  from{opacity:0;transform:scale(.95) translateY(-4px)}
+  to{opacity:1;transform:scale(1) translateY(0)}
+}
+.hl{display:flex;justify-content:space-between;gap:8px;padding:12px 14px;margin:0 16px 8px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);font-size:14.5px}
 .hl.off{color:var(--mu);text-decoration:line-through}
 
 /* Flocages & liserés zèbre */
-.pk{padding:12px 16px;background:var(--sf);border-bottom:1px solid var(--ln)}
-.who{font-size:16px;margin-bottom:8px}.who small{color:var(--mu)}
+.pk{margin:0 16px 10px;padding:13px 14px;background:var(--sf);border:1px solid var(--ln);border-radius:14px}
+.who{font-size:15.5px;margin-bottom:9px}.who small{color:var(--mu)}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chipWrap{display:inline-flex;align-items:center}
-.chip{padding:9px 12px;border-radius:999px;border:1.5px solid var(--ln);background:none;color:var(--tx);font:inherit;font-size:14px;font-weight:600}
+.chip{padding:9px 12px;border-radius:999px;border:1.5px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit;font-size:13.5px;font-weight:700;transition:transform .1s ease}
+.chip:active{transform:scale(.95)}
 .chip.hasSub{border-top-right-radius:0;border-bottom-right-radius:0;border-right:0}
-.chipSub{padding:9px 11px;border-radius:0 999px 999px 0;border:1.5px solid var(--ln);background:rgba(255,255,255,.12);color:var(--tx);font:inherit;font-size:15px;font-weight:800}
+.chipSub{padding:9px 11px;border-radius:0 999px 999px 0;border:1.5px solid var(--ln);background:rgba(128,128,128,.16);color:var(--tx);font:inherit;font-size:15px;font-weight:800}
 .chip small{font-weight:600;opacity:.75}
 .chip b.qBadge{margin-left:4px;font-weight:900;text-decoration:underline}
 .chip.on{background:var(--ac);color:var(--ac-tx);border-color:var(--ac)}
@@ -101,125 +415,225 @@ h3{margin:20px 16px 8px;font-size:12px;font-weight:800;text-transform:uppercase;
 .chip[data-m="Doré"].on{background:#c8a24a;color:#111;border-color:#c8a24a}
 .chip[data-m="Noir"].on{background:#111;color:#fff;border-color:#666}
 .chip[data-m="Vert"].on{background:#1f7a3d;color:#fff;border-color:#1f7a3d}
-#flHead{padding:14px 16px 0;font-size:18px;color:var(--mu)}#flHead b{color:var(--tx);font-size:26px}
-#pq{display:block;width:calc(100% - 32px);margin:12px 16px;padding:14px 16px;font-size:16px;border:1.5px solid var(--ln);border-radius:12px;background:var(--sf);color:var(--tx)}
-.mh{margin:22px 0 0;padding:12px 16px;font-size:17px;font-weight:800;letter-spacing:.03em;display:flex;justify-content:space-between;align-items:center}
-.mh span{font-size:15px;font-weight:700;opacity:.85}
-.mh-blanc{background:#f5f5f7;color:#111;border-top:2px solid #fff;border-bottom:2px solid #fff}
-.mh-noir{background:#050506;color:#fff;border-top:2px solid var(--gold);border-bottom:2px solid var(--gold)}
-.mh-dore{background:#c8a24a;color:#0b0b0d;border-top:2px solid #8a6a05;border-bottom:2px solid #8a6a05}
-.mh-vert{background:#1f8a4c;color:#fff;border-top:2px solid #0f5a2f;border-bottom:2px solid #0f5a2f}
-.chk.c-blanc{padding-left:28px;background-image:linear-gradient(90deg,#999 0 2px,#f5f5f7 2px 12px,transparent 12px)}
-.chk.c-noir{padding-left:28px;background-image:linear-gradient(90deg,#050506 0 10px,var(--gold) 10px 12px,transparent 12px)}
-.chk.c-dore{padding-left:28px;background-image:linear-gradient(90deg,#c8a24a 0 12px,transparent 12px)}
-.chk.c-vert{padding-left:28px;background-image:linear-gradient(90deg,#1f8a4c 0 12px,transparent 12px)}
-.chk b{font-size:19px;letter-spacing:.01em}
+#flBody{margin-top:8px}
+.mh{margin:18px 16px 8px;padding:11px 14px;border-radius:12px;font-size:15px;font-weight:800;letter-spacing:.03em;display:flex;justify-content:space-between;align-items:center}
+.mh span{font-size:14px;font-weight:800;opacity:.9}
+.mh-blanc{background:#f5f5f7;color:#111;border:1px solid #d4d4dc}
+.mh-noir{background:#050506;color:#fff;border:1.5px solid #d9b45b}
+.mh-dore{background:#c8a24a;color:#09090b}
+.mh-vert{background:#1f8a4c;color:#fff}
+.chk.c-blanc{border-left:6px solid #e5e5ea}
+.chk.c-noir{border-left:6px solid #d9b45b}
+.chk.c-dore{border-left:6px solid #c8a24a}
+.chk.c-vert{border-left:6px solid #1f8a4c}
+.chk.done.c-blanc,.chk.done.c-noir,.chk.done.c-dore,.chk.done.c-vert{border-left-color:var(--ok)}
+.chk b{font-size:17.5px;letter-spacing:.01em}
 .u21Tag{display:inline-block;margin-left:8px;padding:3px 8px;border-radius:6px;background:#c62828;color:#fff;font-size:11px;font-weight:900;letter-spacing:.04em;vertical-align:middle}
 
 /* Linge non rangé */
-.lg .lgn{flex:1;min-width:0;font-size:19px;line-height:1.2}
-.lg .lgn small{display:block;font-size:13px;color:var(--mu);font-weight:600}
-.lg .b{width:50px;height:50px;flex:none}
-.lgq{width:44px;text-align:center;font-size:26px;font-weight:800;flex:none}
-#lgHead{padding:14px 16px 4px;font-size:18px;color:var(--mu)}
-#lgHead b{color:var(--tx);font-size:26px}
+.lg .lgn{flex:1;min-width:0;font-size:17.5px;line-height:1.25}
+.lg .lgn small{display:block;font-size:12.5px;color:var(--mu);font-weight:600}
+.lg .b{width:46px;height:46px;flex:none}
+.lgq{width:40px;text-align:center;font-size:24px;font-weight:800;flex:none}
+#lgHead{padding:14px 16px 4px;font-size:17px;color:var(--mu)}
+#lgHead b{color:var(--tx);font-size:25px}
 
-/* Pointage */
-.ptCard{margin:16px;padding:18px;background:var(--sf);border:1.5px solid var(--ln);border-radius:16px}
-.ptTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-.ptTop b{font-size:30px;letter-spacing:-.02em}
-.ptTop small{color:var(--mu);font-size:13px;display:block}
-.ptDiff{padding:5px 11px;border-radius:999px;font-size:14px;font-weight:800;background:var(--bg);color:var(--tx);border:1px solid var(--ln)}
+/* Pointage & Jauge 38h */
+.ptCard{margin:14px 16px;padding:18px;background:var(--sf);border:1.5px solid var(--ln);border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.15)}
+.ptTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.ptTop b{font-size:28px;letter-spacing:-.02em}
+.ptTop small{color:var(--mu);font-size:12.5px;display:block}
+.ptDiff{padding:5px 11px;border-radius:999px;font-size:13.5px;font-weight:800;background:var(--bg);color:var(--tx);border:1px solid var(--ln)}
 .ptDiff.over{background:#c62828;color:#fff;border-color:#c62828}
-.ptCumul{display:flex;justify-content:space-between;align-items:center;background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:13px}
+.ptGauge{height:7px;background:var(--ln);border-radius:999px;overflow:hidden;margin-bottom:12px}
+.ptGaugeFill{height:7px;background:var(--gold);border-radius:999px;transition:width .3s ease}
+.ptGaugeFill.over{background:#ff5c5c}
+.ptCumul{display:flex;justify-content:space-between;align-items:center;background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:13px}
 .ptCumul span{color:var(--mu);font-weight:600}
 .ptCumul b{color:var(--gold);font-size:15px;font-weight:800}
-.ptSel,.ptInp{width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit;font-size:15px;font-weight:600}
-.ptBig{display:block;width:100%;padding:16px;border:0;border-radius:12px;background:#111113;color:#fff;border:1.5px solid var(--gold);font:inherit;font-size:16px;font-weight:800;letter-spacing:.02em;margin-top:12px}
+.ptLiveRow{
+  display:flex;justify-content:space-between;align-items:center;
+  background:var(--gold-dim);border:1px solid var(--gold);
+  border-radius:12px;padding:9px 12px;margin-bottom:12px;font-size:13px;color:var(--gold);font-weight:700;
+}
+.ptLiveRow b{font-size:15px;font-variant-numeric:tabular-nums}
+.ptSel,.ptInp{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit;font-size:15px;font-weight:600}
+.ptBig{display:block;width:100%;padding:15px;border:0;border-radius:12px;background:#111113;color:#fff;border:1.5px solid var(--gold);font:inherit;font-size:15.5px;font-weight:800;letter-spacing:.02em;margin-top:12px;transition:transform .12s ease}
+.ptBig:active{transform:scale(.98)}
 .ptBig.stop{background:#c62828;border-color:#c62828}
-.ptRow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 16px;background:var(--sf);border-bottom:1px solid var(--ln)}
-.ptMain{font-size:16px}
-.ptSub{color:var(--mu);font-size:13px;margin-top:2px}
-.ptIcon{border:1px solid var(--ln);background:none;color:var(--tx);border-radius:8px;padding:7px 11px;font-size:13px;font-weight:600}
-.ptBox{margin:12px 16px;padding:16px;background:var(--sf);border:1.5px solid var(--gold);border-radius:14px}
+.ptRow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;margin:0 16px 8px;background:var(--sf);border:1px solid var(--ln);border-radius:12px}
+.ptMain{font-size:15px}
+.ptSub{color:var(--mu);font-size:12.5px;margin-top:2px}
+.ptIcon{border:1px solid var(--ln);background:var(--bg);color:var(--tx);border-radius:8px;padding:7px 10px;font-size:12.5px;font-weight:700}
+.ptBox{margin:12px 16px;padding:16px;background:var(--sf);border:1.5px solid var(--gold);border-radius:16px}
 .ptGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
 .ptGrid label,.ptBox>label{font-size:12px;color:var(--mu);display:block;margin-top:8px}
-.ptGrid input{width:100%;margin-top:4px;padding:10px;border-radius:8px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit;font-size:16px;font-weight:700}
+.ptGrid input{width:100%;margin-top:4px;padding:10px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit;font-size:15px;font-weight:700}
 
 /* Guide rapide */
-.gdCard{margin:14px 16px;padding:16px;background:var(--sf);border:1px solid var(--ln);border-radius:14px}
-.gdCard h4{margin:0 0 8px;color:var(--gold);font-size:14px;text-transform:uppercase;letter-spacing:.05em}
+.gdCard{margin:14px 16px;padding:16px;background:var(--sf);border:1px solid var(--ln);border-radius:16px}
+.gdCard h4{margin:0 0 8px;color:var(--gold);font-size:13.5px;text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:8px}
 .gdCard p{margin:6px 0;font-size:14px;line-height:1.45;color:var(--tx)}
-.gdAlert{margin-top:8px;padding:10px 12px;border-radius:10px;background:rgba(198,40,40,.18);border:1px solid var(--bad);color:#fff;font-size:13px;font-weight:700}
+.gdAlert{margin-top:10px;padding:11px 12px;border-radius:12px;background:rgba(198,40,40,.18);border:1px solid var(--bad);color:var(--tx);font-size:13px;font-weight:700}
 </style>
 </head>
 <body>
-<header>
-  <button id="back" onclick="goBack()">Accueil</button>
-  <button id="homeBtn" onclick="home()">Accueil</button>
+<header id="appHdr">
+  <button id="back" class="hdrBtn" onclick="goBack()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+    <span id="backTxt">Retour</span>
+  </button>
   <h1><span class="clubTag">RCSC · ZÈBRES</span><span id="titre">Stock</span></h1>
+  <button id="homeBtn" class="hdrBtn" onclick="home()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+  </button>
+  <button id="sunBtn" class="sunBtn" aria-label="Mode haute luminosité" title="Mode haute luminosité" onclick="toggleSun()">
+    <svg id="sunIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+  </button>
 </header>
+
+<div id="netBanner" class="netBanner" role="status">
+  <svg id="netIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+  <span id="netTxt">Hors ligne — modifications en attente de réseau</span>
+</div>
+
 <main>
-  <div id="homeView">
-    <button id="alert" onclick="openOrder()"></button>
-    <button id="flAlert" onclick="openFloc()"></button>
-    <button id="ptBtn" onclick="openPointage()">Pointage heures</button>
+  <div id="homeView" class="viewAnim">
+    <button id="alert" onclick="openOrder()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      <span id="alertTxt"></span>
+    </button>
+    <button id="flAlert" onclick="openFloc()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>
+      <span id="flAlertTxt"></span>
+    </button>
+
+    <button id="ptBtn" onclick="openPointage()">
+      <span class="ptLeft">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span id="ptBtnTxt">Pointage heures</span>
+      </span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+
     <div class="navGrid">
-      <button class="act" onclick="openLinge()">Linge non rangé</button>
-      <button class="act" onclick="openFloc()">Flocages à faire</button>
-      <button class="act" onclick="openLists()">Check-lists match</button>
-      <button class="act" onclick="openGuide()">Guide rapide</button>
+      <button class="tileBtn" onclick="openLinge()">
+        <span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></span>
+        <span>Linge non rangé</span>
+      </button>
+      <button class="tileBtn" onclick="openFloc()">
+        <span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg></span>
+        <span>Flocages à faire</span>
+      </button>
+      <button class="tileBtn" onclick="openLists()">
+        <span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+        <span>Check-lists match</span>
+      </button>
+      <button class="tileBtn" onclick="openGuide()">
+        <span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
+        <span>Guide rapide</span>
+      </button>
     </div>
-    <input id="q" type="search" placeholder="Rechercher un article ou code…" oninput="filter()">
-    <div id="articles"><p class="empty">Chargement des articles…</p></div>
+
+    <div class="searchWrap">
+      <svg class="sIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="q" type="search" placeholder="Rechercher un article ou code…" oninput="syncClr('q','qClr');filter()">
+      <button type="button" id="qClr" class="clrBtn" aria-label="Effacer" onclick="clearSearch('q','qClr',filter)">×</button>
+    </div>
+    <div id="articles"></div>
   </div>
-  <div id="itemView" style="display:none">
+
+  <div id="itemView" class="viewAnim" style="display:none">
     <img id="photo" alt="">
     <div id="list"></div>
     <div id="total"></div>
-    <button class="act" style="margin-top:12px" onclick="toggleHist()">Historique</button>
+    <button class="act" style="margin-top:12px" onclick="toggleHist()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+      <span>Historique</span>
+    </button>
     <div id="hist" style="display:none"></div>
   </div>
-  <div id="orderView" style="display:none">
+
+  <div id="orderView" class="viewAnim" style="display:none">
     <div id="ordList"></div>
     <textarea id="ordText" readonly></textarea>
     <button class="act" onclick="copyOrder()">Copier la liste</button>
     <button class="act gold" onclick="makeTab()">Créer l'onglet Commande</button>
     <div id="ordLink"></div>
   </div>
-  <div id="listsView" style="display:none">
+
+  <div id="listsView" class="viewAnim" style="display:none">
     <div id="lstCards"></div>
-    <button id="resetAllBtn" class="act" style="display:none;margin-top:14px" onclick="resetAllLists()">Tout décocher (toutes les listes)</button>
+    <button id="resetAllBtn" class="act" style="display:none;margin-top:10px" onclick="resetAllLists()">Tout décocher (toutes les listes)</button>
   </div>
-  <div id="listView" style="display:none">
-    <div id="lstHead"></div><div id="barBox"><div id="bar"></div></div>
+
+  <div id="listView" class="viewAnim" style="display:none">
+    <div class="stickyProg">
+      <div class="stickyTop">
+        <div id="lstHead"></div>
+        <div class="stickyRight">
+          <button id="lstTodoBtn" class="miniPill" onclick="toggleLstTodo()">Restants</button>
+          <span id="lstPct">0 %</span>
+        </div>
+      </div>
+      <div id="barBox"><div id="bar"></div></div>
+    </div>
+    <div id="lstDoneBanner" class="doneBanner">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <span>Check-list complète · Tout est prêt !</span>
+    </div>
     <div id="lstBody"></div>
     <button class="act" style="margin-top:18px" onclick="resetList()">Tout décocher</button>
   </div>
-  <div id="flocView" style="display:none">
-    <div id="flHead"></div>
-    <button class="act gold" style="margin-top:12px" onclick="openPick()">Ajouter ou retirer</button>
+
+  <div id="flocView" class="viewAnim" style="display:none">
+    <div class="stickyProg">
+      <div class="stickyTop" style="margin-bottom:0">
+        <div id="flHead"></div>
+        <div class="stickyRight">
+          <button id="flTodoBtn" class="miniPill" onclick="toggleFlTodo()">Restants</button>
+          <button class="miniPill gold" onclick="openPick()">+ Ajouter</button>
+        </div>
+      </div>
+    </div>
+    <div id="flDoneBanner" class="doneBanner">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <span>Tous les flocages de la liste sont terminés !</span>
+    </div>
     <div id="flBody"></div>
     <button class="act" style="margin-top:18px" onclick="viderFloc()">Tout vider</button>
   </div>
-  <div id="pickView" style="display:none">
+
+  <div id="pickView" class="viewAnim" style="display:none">
     <button class="act gold" style="margin-top:12px" onclick="doneFloc()">Terminé</button>
-    <input id="pq" type="search" placeholder="Rechercher un joueur…" oninput="drawPick()">
+    <div class="searchWrap">
+      <svg class="sIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="pq" type="search" placeholder="Rechercher un joueur…" oninput="syncClr('pq','pqClr');drawPick()">
+      <button type="button" id="pqClr" class="clrBtn" aria-label="Effacer" onclick="clearSearch('pq','pqClr',drawPick)">×</button>
+    </div>
     <div id="pkBody"></div>
   </div>
-  <div id="lingeView" style="display:none">
+
+  <div id="lingeView" class="viewAnim" style="display:none">
     <div id="lgHead"></div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;padding:6px 16px 4px">
-      <button class="act gold" style="margin:0" onclick="lingePDF()">Enregistrer en PDF (remet tout à 0)</button>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;padding:8px 16px 4px">
+      <button class="act gold" style="margin:0" onclick="lingePDF()">Enregistrer en PDF (remet à 0)</button>
       <button id="lgFilterBtn" class="act" style="margin:0" onclick="toggleLgFilter()">Oublis &gt; 0 uniquement</button>
+    </div>
+    <div class="searchWrap" style="margin-top:10px;margin-bottom:8px">
+      <svg class="sIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="lq" type="search" placeholder="Rechercher un joueur ou numéro…" oninput="syncClr('lq','lqClr');drawLinge()">
+      <button type="button" id="lqClr" class="clrBtn" aria-label="Effacer" onclick="clearSearch('lq','lqClr',drawLinge)">×</button>
     </div>
     <div id="lgLink"></div>
     <div id="lgBody"></div>
   </div>
-  <div id="pointageView" style="display:none">
-    <div id="ptBody"><p class="empty">Chargement…</p></div>
+
+  <div id="pointageView" class="viewAnim" style="display:none">
+    <div id="ptBody"></div>
   </div>
-  <div id="guideView" style="display:none">
+
+  <div id="guideView" class="viewAnim" style="display:none">
     <div class="gdCard">
       <h4>1. Programmes Lavage (Pompes auto + Perles)</h4>
       <p>• <b>Tenues d'entraînement (loops + chaussettes), vestes GPS, K-ways, chasubles &amp; serviettes :</b> Prog. 7 · 50 °C.</p>
@@ -244,9 +658,43 @@ h3{margin:20px 16px 8px;font-size:12px;font-weight:800;text-transform:uppercase;
       <p>• <b>Fermeture du soir :</b> Éteindre les 2 machines à laver, éteindre toutes les lumières, fermer la porte de la salle de stockage et les 2 portes du lavoir.</p>
     </div>
   </div>
-  <div id="status" role="status"></div>
-  <p class="v">Responsable de l'équipement RCSC · version 24.1</p>
+
+  <p class="v">Responsable de l'équipement RCSC · version 25.4</p>
 </main>
+
+<!-- Bouton Remonter en haut -->
+<button id="topBtn" aria-label="Remonter en haut" onclick="scrollTopSmooth()">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+</button>
+
+<!-- Notification Toast flottante -->
+<div id="toast" role="status"><span class="dot"></span><span id="toastTxt"></span></div>
+
+<!-- Barre de navigation fixe en bas -->
+<nav class="bottomNav" aria-label="Navigation principale">
+  <div class="bottomNavInner">
+    <button class="navTab active" data-tab="home" onclick="home()">
+      <span class="navBadge bad" id="navStockBadge"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+      <span>Stock</span>
+    </button>
+    <button class="navTab" data-tab="lists" onclick="openLists()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span>Matchs</span>
+    </button>
+    <button class="navTab" data-tab="floc" onclick="openFloc()">
+      <span class="navBadge" id="navFlBadge"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>
+      <span>Flocages</span>
+    </button>
+    <button class="navTab" data-tab="pointage" onclick="openPointage()">
+      <span class="navDot" id="navPtDot" title="Pointage en cours"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span>Heures</span>
+    </button>
+  </div>
+</nav>
+
 <script>
 const START = <?!= JSON.stringify(code).replace(/</g, '\\u003c') ?>;
 const START_L = <?!= JSON.stringify(liste).replace(/</g, '\\u003c') ?>, START_S = <?!= JSON.stringify(section).replace(/</g, '\\u003c') ?>;
@@ -254,28 +702,196 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let code = '', lignes = [], arts = [], pending = {}, timer = null, busy = false;
 let cur = 'home', lg = [], lgPend = {}, lgTimer = null, lgBusy = false, lgOnlyPos = false;
-let lst = [], lstAll = [], lstName = '', lstSec = '', cpend = {}, ctimer = null, cbusy = false;
+let lst = [], lstAll = [], lstName = '', lstSec = '', lstOnlyTodo = false, cpend = {}, ctimer = null, cbusy = false;
 const MAILLOTS = ['Blanc', 'Doré', 'Noir', 'Vert'];
-let fl = { joueurs: [], items: [], sel: {} }, fpend = { adds: {}, faits: {} }, ftimer = null, fbusy = false;
+let fl = { joueurs: [], items: [], sel: {} }, flOnlyTodo = false, fpend = { adds: {}, faits: {} }, ftimer = null, fbusy = false;
 let pt = null, ptCtx = 'Entraînement', ptBusy = false, editIdx = -1, addOpen = false, reposOpen = false, allWeeksOpen = false;
+let toastTimer = null, liveTimer = null, holdDelay = null, holdStep = null, holdFired = false;
+let isOffline = !navigator.onLine, netBackTimer = null;
 
-function openGuide(){
-  if (saving()) { status('Enregistrement en cours, patiente une seconde…'); return; }
-  show('guide'); status(''); $('titre').textContent = 'Guide rapide';
+/* Mode Haute Luminosité (plein soleil) */
+function applySun(on){
+  document.body.classList.toggle('sun', !!on);
+  const ic = $('sunIcon');
+  if (ic) {
+    ic.innerHTML = on
+      ? '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'
+      : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>';
+  }
+}
+function toggleSun(){
+  buzz(14);
+  const next = !document.body.classList.contains('sun');
+  applySun(next);
+  try { localStorage.setItem('rcsc_sun', next ? '1' : '0'); } catch (e) {}
+  status(next ? 'Mode haute luminosité activé' : 'Mode sombre activé');
+}
+try { if (localStorage.getItem('rcsc_sun') === '1') applySun(true); } catch (e) {}
+
+/* Synchronisation de la hauteur exacte du header + bannière réseau */
+function syncHdrHeight(){
+  const hdr = $('appHdr'), net = $('netBanner');
+  const hHdr = hdr ? hdr.offsetHeight : 58;
+  const hNet = (net && net.classList.contains('show')) ? net.offsetHeight : 0;
+  document.documentElement.style.setProperty('--hdr-base', hHdr + 'px');
+  document.documentElement.style.setProperty('--hdr-h', (hHdr + hNet) + 'px');
+}
+window.addEventListener('resize', syncHdrHeight, { passive: true });
+
+/* Surveillance Hors ligne / Réseau faible */
+function setOfflineState(off){
+  const ban = $('netBanner'), txt = $('netTxt'), ic = $('netIcon');
+  if (!ban) return;
+  clearTimeout(netBackTimer);
+  if (off) {
+    isOffline = true;
+    ban.classList.remove('back');
+    ban.classList.add('show');
+    ic.innerHTML = '<line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><line x1="12" y1="20" x2="12.01" y2="20"/>';
+    txt.textContent = 'Hors ligne — modifications en attente de réseau';
+    syncHdrHeight();
+  } else if (isOffline) {
+    isOffline = false;
+    ban.classList.add('show', 'back');
+    ic.innerHTML = '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>';
+    const hasPend = Object.keys(pending).length > 0 || Object.keys(cpend).length > 0 || fdirty() || Object.keys(lgPend).length > 0;
+    txt.textContent = hasPend ? 'Connexion rétablie · Synchronisation…' : 'Connexion rétablie';
+    syncHdrHeight();
+    if (Object.keys(pending).length) flush();
+    if (Object.keys(cpend).length) cflush();
+    if (fdirty()) fflush();
+    if (Object.keys(lgPend).length) lgFlush();
+    netBackTimer = setTimeout(() => {
+      ban.classList.remove('show', 'back');
+      syncHdrHeight();
+    }, 2800);
+  }
+}
+window.addEventListener('offline', () => setOfflineState(true));
+window.addEventListener('online', () => setOfflineState(false));
+if (isOffline) setOfflineState(true);
+
+function handleNetFail(msg, restoreFn){
+  if (!navigator.onLine) {
+    setOfflineState(true);
+    status('Hors ligne · En attente de réseau', 'warn');
+  } else {
+    if (restoreFn) restoreFn();
+    status(msg || 'Réseau faible · Réessaie dans un instant', true);
+  }
 }
 
-function status(t, err){ const s = $('status'); s.textContent = t; s.className = err ? 'err' : ''; }
+/* Retour haptique léger */
+function buzz(ms = 14){
+  if (navigator.vibrate) {
+    try { navigator.vibrate(ms); } catch (e) {}
+  }
+}
+
+/* Boutons d'effacement des barres de recherche */
+function syncClr(inpId, btnId){
+  const b = $(btnId), inp = $(inpId);
+  if (b && inp) b.classList.toggle('show', inp.value.length > 0);
+}
+function clearSearch(inpId, btnId, fn){
+  buzz(12);
+  const inp = $(inpId);
+  if (inp) { inp.value = ''; syncClr(inpId, btnId); inp.focus(); }
+  if (fn) fn();
+}
+
+/* Bouton Remonter en haut */
+window.addEventListener('scroll', () => {
+  const b = $('topBtn');
+  if (b) b.classList.toggle('show', window.scrollY > 360);
+}, { passive: true });
+function scrollTopSmooth(){
+  buzz(12);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* Chronomètre en direct */
+function calcLiveElapsed(arriveeStr){
+  if (!arriveeStr || !arriveeStr.includes(':')) return '';
+  const parts = arriveeStr.split(':');
+  const h = parseInt(parts[0], 10), m = parseInt(parts[1], 10);
+  if (isNaN(h) || isNaN(m)) return '';
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0);
+  let diffMin = Math.floor((now - start) / 60000);
+  if (diffMin < 0) diffMin += 24 * 60;
+  const eh = Math.floor(diffMin / 60), em = diffMin % 60;
+  return eh + 'h' + String(em).padStart(2, '0');
+}
+function tickLive(){
+  if (!pt || !pt.actif) return;
+  const el = calcLiveElapsed(pt.actif.arrivee);
+  const b1 = $('ptLiveHome'), b2 = $('ptLiveCard');
+  if (b1 && el) b1.textContent = el;
+  if (b2 && el) b2.textContent = el + ' en cours';
+}
+function ensureLiveTimer(){
+  if (liveTimer) clearInterval(liveTimer);
+  if (pt && pt.actif) {
+    tickLive();
+    liveTimer = setInterval(tickLive, 15000);
+  }
+}
+
+function skelHTML(n, compact){
+  return Array.from({length: n}, () => compact
+    ? '<div class="skelCard compact"><div style="flex:1"><div class="skelBox" style="height:15px;width:58%"></div></div>' +
+      '<div class="skelBox" style="width:36px;height:20px"></div></div>'
+    : '<div class="skelCard"><div class="skelBox" style="width:52px;height:52px;border-radius:10px"></div>' +
+      '<div style="flex:1"><div class="skelBox" style="height:14px;width:68%;margin-bottom:8px"></div>' +
+      '<div class="skelBox" style="height:11px;width:36%"></div></div>' +
+      '<div class="skelBox" style="width:32px;height:24px"></div></div>'
+  ).join('');
+}
+
+function status(t, level){
+  const el = $('toast');
+  if (!t) { el.classList.remove('show'); return; }
+  $('toastTxt').textContent = t;
+  const cls = level === true ? 'err' : (level === 'warn' ? 'warn' : 'ok');
+  el.className = 'show ' + cls;
+  clearTimeout(toastTimer);
+  if (!t.endsWith('…') && level !== 'warn') {
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+}
+
 function saving(){ return busy || cbusy || fbusy || ptBusy || Object.keys(pending).length > 0 || Object.keys(cpend).length > 0 || fdirty() || lgBusy || Object.keys(lgPend).length > 0; }
 function parentOf(m){
   return { item: 'home', order: 'home', lists: 'home', list: lstSec ? 'list' : 'lists', floc: 'home', pick: 'floc', linge: 'home', pointage: 'home', guide: 'home' }[m] || 'home';
 }
 function show(mode){
   cur = mode;
-  ['home', 'item', 'order', 'lists', 'list', 'floc', 'pick', 'linge', 'pointage', 'guide'].forEach(m => $(m === 'home' ? 'homeView' : m + 'View').style.display = m === mode ? 'block' : 'none');
+  window.scrollTo(0, 0);
+  ['home', 'item', 'order', 'lists', 'list', 'floc', 'pick', 'linge', 'pointage', 'guide'].forEach(m => {
+    const v = $(m === 'home' ? 'homeView' : m + 'View');
+    if (m === mode) {
+      v.style.display = 'block';
+      v.classList.remove('viewAnim');
+      void v.offsetWidth;
+      v.classList.add('viewAnim');
+    } else {
+      v.style.display = 'none';
+    }
+  });
   const par = parentOf(mode);
-  $('back').style.display = mode === 'home' ? 'none' : 'block';
-  $('back').textContent = par === 'home' ? 'Accueil' : 'Retour';
-  $('homeBtn').style.display = (mode !== 'home' && par !== 'home') ? 'block' : 'none';
+  $('back').style.display = mode === 'home' ? 'none' : 'inline-flex';
+  $('backTxt').textContent = par === 'home' ? 'Accueil' : 'Retour';
+  $('homeBtn').style.display = (mode !== 'home' && par !== 'home') ? 'inline-flex' : 'none';
+  syncHdrHeight();
+
+  const tabMap = { home: 'home', item: 'home', order: 'home', lists: 'lists', list: 'lists', floc: 'floc', pick: 'floc', pointage: 'pointage' };
+  const activeTab = tabMap[mode] || '';
+  document.querySelectorAll('.navTab').forEach(b => b.classList.toggle('active', b.dataset.tab === activeTab));
+}
+function openGuide(){
+  if (saving()) { status('Enregistrement en cours, patiente une seconde…'); return; }
+  show('guide'); status(''); $('titre').textContent = 'Guide rapide';
 }
 function goBack(){
   if (cur === 'pick') { doneFloc(); return; }
@@ -287,24 +903,29 @@ function home(){
   if (saving()) { status('Enregistrement en cours, patiente une seconde…'); return; }
   code = ''; show('home'); status('');
   $('titre').textContent = 'Stock';
+  if (!arts.length) $('articles').innerHTML = skelHTML(5, false);
   google.script.run.withSuccessHandler(a => { arts = a; setAlert(); filter(); }).listArticles();
-  google.script.run.withSuccessHandler(d => { pt = d; updatePtBtn(); }).getPointage();
+  google.script.run.withSuccessHandler(d => { pt = d; updatePtBtn(); ensureLiveTimer(); }).getPointage();
   google.script.run.withSuccessHandler(d => {
     const n = (d && d.items) ? d.items.filter(i => !i.fait).length : 0;
     const b = $('flAlert');
-    b.style.display = n ? 'block' : 'none';
-    b.textContent = n + (n > 1 ? ' flocages à faire' : ' flocage à faire') + ' : ouvrir la liste';
+    b.style.display = n ? 'flex' : 'none';
+    $('flAlertTxt').textContent = n + (n > 1 ? ' flocages à faire' : ' flocage à faire') + ' : ouvrir la liste';
+    const nb = $('navFlBadge');
+    if (nb) { nb.style.display = n ? 'flex' : 'none'; nb.textContent = n; }
   }).getFlocageData();
 }
 function updatePtBtn(){
-  const b = $('ptBtn');
+  const b = $('ptBtn'), txt = $('ptBtnTxt'), dot = $('navPtDot');
   if (!pt) return;
+  if (dot) dot.style.display = pt.actif ? 'block' : 'none';
   if (pt.actif) {
     b.classList.add('on');
-    b.textContent = 'En poste (' + pt.actif.arrivee + ') · ' + pt.weekStr;
+    const el = calcLiveElapsed(pt.actif.arrivee);
+    txt.innerHTML = 'En poste (' + esc(pt.actif.arrivee) + ') <span class="liveBadge" id="ptLiveHome">' + esc(el) + '</span>';
   } else {
     b.classList.remove('on');
-    b.textContent = 'Pointage · ' + pt.weekStr + ' / 38h';
+    txt.textContent = 'Pointage · ' + pt.weekStr + ' / 38h';
   }
 }
 function filter(){
@@ -312,27 +933,35 @@ function filter(){
   const list = arts.filter(a => (a.titre + ' ' + a.code).toLowerCase().includes(s));
   $('articles').innerHTML = list.length ? list.map(a =>
     `<button class="art" data-c="${esc(a.code)}" onclick="openItem(this.dataset.c)">
-      ${a.photo ? `<img src="${esc(a.photo)}" alt="">` : '<span class="ph"></span>'}
+      ${a.photo ? `<img src="${esc(a.photo)}" alt="">` : '<span class="ph"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg></span>'}
       <span class="n">${esc(a.titre)}</span>${a.bas ? '<span class="bad">À commander</span>' : ''}<span class="tot">${a.total}</span></button>`).join('')
     : '<p class="empty">Aucun article trouvé.</p>';
 }
 function setAlert(){
   const n = arts.reduce((s, a) => s + (a.bas || 0), 0), b = $('alert');
-  b.style.display = n ? 'block' : 'none';
-  b.textContent = n + (n > 1 ? ' tailles sous le seuil' : ' taille sous le seuil') + ' : voir la liste de commande';
+  b.style.display = n ? 'flex' : 'none';
+  $('alertTxt').textContent = n + (n > 1 ? ' tailles sous le seuil' : ' taille sous le seuil') + ' : voir la liste de commande';
+  const sb = $('navStockBadge');
+  if (sb) { sb.style.display = n ? 'flex' : 'none'; sb.textContent = n; }
 }
 
-/* ---------- Pointage Heures ---------- */
+/* ---------- Pointage Heures & Jauge 38h ---------- */
 function todayISO(){
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function parseHourStr(str){
+  if (!str) return 0;
+  const m = String(str).match(/(\d+)h(\d+)/);
+  if (!m) return 0;
+  return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
 }
 function openPointage(){
   if (saving()) { status('Enregistrement en cours, patiente une seconde…'); return; }
   editIdx = -1; addOpen = false; reposOpen = false;
   show('pointage'); status(''); $('titre').textContent = 'Pointage';
-  $('ptBody').innerHTML = '<p class="empty">Chargement…</p>';
-  google.script.run.withSuccessHandler(d => { pt = d; drawPointage(); }).getPointage();
+  $('ptBody').innerHTML = '<div style="margin-top:16px">' + skelHTML(3, true) + '</div>';
+  google.script.run.withSuccessHandler(d => { pt = d; updatePtBtn(); drawPointage(); ensureLiveTimer(); }).getPointage();
 }
 function toggleAddPt(){
   addOpen = !addOpen;
@@ -348,11 +977,15 @@ function drawPointage(){
   if (!pt) return;
   if (pt.actif && pt.actif.contexte) ptCtx = pt.actif.contexte;
   const ctxs = ['Entraînement', 'Match domicile', 'Match extérieur', 'Repos travaillé'];
+  const weekMins = parseHourStr(pt.weekStr);
+  const weekPct = Math.min(100, Math.round((weekMins / 2280) * 100));
 
   let h = '<div class="ptCard">' +
     '<div class="ptTop"><div><small>Semaine ' + esc(pt.semaine) + '</small><b>' + esc(pt.weekStr) + '</b> <span style="color:var(--mu)">/ 38h</span></div>' +
     '<span class="ptDiff' + (pt.over ? ' over' : '') + '">' + esc(pt.diffStr) + '</span></div>' +
+    `<div class="ptGauge"><div class="ptGaugeFill${pt.over ? ' over' : ''}" style="width:${weekPct}%"></div></div>` +
     '<div class="ptCumul"><span>Total heures supp. (depuis le début)</span><b>' + esc(pt.totalSuppStr || '+0h00') + '</b></div>' +
+    (pt.actif ? `<div class="ptLiveRow"><span>Session en cours (depuis ${esc(pt.actif.arrivee)})</span><b id="ptLiveCard">${esc(calcLiveElapsed(pt.actif.arrivee))} en cours</b></div>` : '') +
     '<select class="ptSel" onchange="ptCtx=this.value">' +
     ctxs.map(c => `<option value="${c}"${ptCtx === c ? ' selected' : ''}>${c}</option>`).join('') +
     '</select>' +
@@ -361,7 +994,7 @@ function drawPointage(){
       : `<button class="ptBig" onclick="doPointer()">Pointer l'arrivée</button>`) +
     '</div>' +
     `<button class="act" onclick="toggleAddPt()">${addOpen ? 'Fermer le formulaire' : '+ Ajouter un pointage'}</button>` +
-    `<button class="act" onclick="toggleReposPt()">${reposOpen ? 'Fermer' : '+ Enregistrer un jour de repos (-8h)'}</button>`;
+    `<button class="act" onclick="toggleReposPt()">${reposOpen ? 'Fermer' : '+ Jour de repos (-8h)'}</button>`;
 
   if (addOpen) {
     h += `<div class="ptBox"><b>Ajouter un pointage</b>` +
@@ -429,14 +1062,16 @@ function saveAddPt(){
   const dep = $('addDep').value;
   const ctx = $('addCtx').value;
   if (!d || !arr) { status('Date et heure d\'arrivée obligatoires', true); return; }
+  buzz(18);
   ptBusy = true; status('Enregistrement…');
   google.script.run
-    .withSuccessHandler(res => { ptBusy = false; addOpen = false; pt = res; updatePtBtn(); drawPointage(); status('Pointage ajouté'); })
-    .withFailureHandler(e => { ptBusy = false; status((e && e.message ? e.message : 'Erreur d\'ajout').replace(/^Error: /, ''), true); })
+    .withSuccessHandler(res => { ptBusy = false; addOpen = false; pt = res; updatePtBtn(); drawPointage(); ensureLiveTimer(); status('Pointage ajouté'); })
+    .withFailureHandler(e => { ptBusy = false; handleNetFail((e && e.message ? e.message : 'Erreur d\'ajout').replace(/^Error: /, '')); })
     .addPointage(d, arr, dep, ctx);
 }
 function copyWeek(){
   if (!pt) return;
+  buzz(14);
   const lignes = pt.entries.slice().reverse().map(e =>
     `- ${e.jour} ${e.date} : ${e.arrivee} -> ${e.depart || 'en cours'} (${e.duree} · ${e.contexte})`
   );
@@ -467,38 +1102,41 @@ function fallbackCopy(txt){
 }
 function doPointer(){
   if (ptBusy) return;
+  buzz(22);
   ptBusy = true; status('Enregistrement…');
   google.script.run
-    .withSuccessHandler(d => { ptBusy = false; pt = d; updatePtBtn(); drawPointage(); status('Pointage enregistré'); })
-    .withFailureHandler(() => { ptBusy = false; status('Erreur de pointage', true); })
+    .withSuccessHandler(d => { ptBusy = false; pt = d; updatePtBtn(); drawPointage(); ensureLiveTimer(); status('Pointage enregistré'); })
+    .withFailureHandler(() => { ptBusy = false; handleNetFail('Erreur de pointage · Vérifie le réseau'); })
     .pointerToggle(ptCtx);
 }
 function saveEdit(row){
   const nArr = $('edArr').value;
   const nDep = $('edDep').value;
   const nCtx = $('edCtx').value;
+  buzz(15);
   ptBusy = true; status('Mise à jour…');
   google.script.run
-    .withSuccessHandler(d => { ptBusy = false; editIdx = -1; pt = d; updatePtBtn(); drawPointage(); status('Horaire enregistré'); })
-    .withFailureHandler(e => { ptBusy = false; status((e && e.message ? e.message : 'Horaire invalide').replace(/^Error: /, ''), true); })
+    .withSuccessHandler(d => { ptBusy = false; editIdx = -1; pt = d; updatePtBtn(); drawPointage(); ensureLiveTimer(); status('Horaire enregistré'); })
+    .withFailureHandler(e => { ptBusy = false; handleNetFail((e && e.message ? e.message : 'Horaire invalide').replace(/^Error: /, '')); })
     .editPointage(row, nArr, nDep, nCtx);
 }
 function delPt(row){
   if (!confirm('Supprimer ce pointage ?')) return;
   ptBusy = true; status('Suppression…');
   google.script.run
-    .withSuccessHandler(d => { ptBusy = false; editIdx = -1; pt = d; updatePtBtn(); drawPointage(); status('Supprimé'); })
-    .withFailureHandler(() => { ptBusy = false; status('Erreur', true); })
+    .withSuccessHandler(d => { ptBusy = false; editIdx = -1; pt = d; updatePtBtn(); drawPointage(); ensureLiveTimer(); status('Supprimé'); })
+    .withFailureHandler(() => { ptBusy = false; handleNetFail('Erreur de suppression'); })
     .delPointage(row);
 }
 function saveReposPt(){
   const d = $('repDate').value;
   const note = $('repNote').value;
   if (!d) { status('Date obligatoire', true); return; }
+  buzz(18);
   ptBusy = true; status('Enregistrement…');
   google.script.run
     .withSuccessHandler(res => { ptBusy = false; reposOpen = false; pt = res; updatePtBtn(); drawPointage(); status('Jour de repos enregistré (-8h)'); })
-    .withFailureHandler(e => { ptBusy = false; status((e && e.message ? e.message : 'Erreur').replace(/^Error: /, ''), true); })
+    .withFailureHandler(e => { ptBusy = false; handleNetFail((e && e.message ? e.message : 'Erreur').replace(/^Error: /, '')); })
     .addRepos(d, note);
 }
 function removeReposPt(row){
@@ -506,7 +1144,7 @@ function removeReposPt(row){
   ptBusy = true; status('Suppression…');
   google.script.run
     .withSuccessHandler(res => { ptBusy = false; pt = res; updatePtBtn(); drawPointage(); status('Repos supprimé'); })
-    .withFailureHandler(() => { ptBusy = false; status('Erreur', true); })
+    .withFailureHandler(() => { ptBusy = false; handleNetFail('Erreur de suppression'); })
     .delRepos(row);
 }
 
@@ -514,12 +1152,15 @@ function removeReposPt(row){
 function openLists(){
   if (saving()) { status('Enregistrement en cours, patiente une seconde…'); return; }
   show('lists'); status(''); $('titre').textContent = 'Check-lists';
+  $('lstCards').innerHTML = skelHTML(4, true);
   google.script.run.withSuccessHandler(a => {
     lstAll = a || [];
-    $('lstCards').innerHTML = lstAll.length ? lstAll.map(l =>
-      `<button class="art" data-n="${esc(l.nom)}" onclick="openList(this.dataset.n)"><span class="n">${esc(l.nom)}</span><span class="tot">${l.fait}/${l.total}</span></button>`).join('')
+    $('lstCards').innerHTML = lstAll.length ? lstAll.map(l => {
+      const full = l.total > 0 && l.fait === l.total;
+      return `<button class="art" data-n="${esc(l.nom)}" onclick="openList(this.dataset.n)"><span class="n">${esc(l.nom)}</span><span class="tot${full ? ' allDone' : ''}">${full ? '✓ ' : ''}${l.fait}/${l.total}</span></button>`;
+    }).join('')
       : '<p class="empty">Aucune liste trouvée : importe l\'onglet Listes dans le Sheet.</p>';
-    $('resetAllBtn').style.display = lstAll.some(l => l.fait > 0) ? 'inline-block' : 'none';
+    $('resetAllBtn').style.display = lstAll.some(l => l.fait > 0) ? 'inline-flex' : 'none';
   }).getListes();
 }
 function resetAllLists(){
@@ -534,47 +1175,97 @@ function resetAllLists(){
       .withSuccessHandler(() => {
         if (--restant === 0) { cbusy = false; status('Toutes les listes sont remises à zéro'); openLists(); }
       })
-      .withFailureHandler(() => { cbusy = false; status('Erreur lors de la remise à zéro', true); })
+      .withFailureHandler(() => { cbusy = false; handleNetFail('Erreur lors de la remise à zéro'); })
       .resetListe(l.nom, '');
   });
 }
 function openList(n, sec){
-  lstName = n; lstSec = sec || ''; show('list'); status(''); $('titre').textContent = lstSec || n;
-  $('lstBody').innerHTML = '<p class="empty">Chargement…</p>';
+  lstName = n; lstSec = sec || ''; lstOnlyTodo = false;
+  show('list'); status(''); $('titre').textContent = lstSec || n;
+  $('lstTodoBtn').classList.remove('on');
+  $('lstDoneBanner').classList.remove('show');
+  $('lstHead').innerHTML = '<b>0</b> / 0 faits';
+  $('lstPct').textContent = '0 %';
+  $('bar').style.width = '0%';
+  $('bar').classList.remove('complete');
+  $('lstBody').innerHTML = skelHTML(5, true);
   google.script.run.withSuccessHandler(items => {
     lst = lstSec ? items.filter(it => it.section === lstSec) : items;
     drawList();
     if (lstSec && !lst.length) status('Malle introuvable : vérifie son nom dans l\'onglet Listes', true);
   }).getListe(n);
 }
+function toggleLstTodo(){
+  buzz(12);
+  lstOnlyTodo = !lstOnlyTodo;
+  $('lstTodoBtn').classList.toggle('on', lstOnlyTodo);
+  drawList();
+}
 function drawList(){
-  let sec = null, h = '';
-  lst.forEach((it, i) => {
-    if (it.section !== sec) { sec = it.section; h += '<h3>' + esc(sec) + '</h3>'; }
-    h += `<label class="chk"><input type="checkbox" ${it.fait ? 'checked' : ''} onchange="tick(${i}, this.checked)"><span>${esc(it.tache)}${it.note ? '<small>' + esc(it.note) + '</small>' : ''}</span></label>`;
+  const secCounts = {};
+  lst.forEach(it => {
+    const k = it.section || '';
+    if (!secCounts[k]) secCounts[k] = { f: 0, t: 0 };
+    secCounts[k].t++;
+    if (it.fait) secCounts[k].f++;
   });
-  $('lstBody').innerHTML = h || '<p class="empty">Liste vide.</p>';
-  prog();
+
+  const visibles = lst.map((it, i) => ({ it, i })).filter(x => !lstOnlyTodo || !x.it.fait);
+  let sec = null, h = '';
+  visibles.forEach(({ it, i }) => {
+    if (it.section !== sec) {
+      sec = it.section;
+      const sc = secCounts[sec || ''] || { f: 0, t: 0 };
+      const allSec = sc.t > 0 && sc.f === sc.t;
+      h += `<div class="secHdr"><span>${esc(sec)}</span><span class="secBadge${allSec ? ' ok' : ''}">${sc.f}/${sc.t}</span></div>`;
+    }
+    h += `<label class="chk${it.fait ? ' done' : ''}"><input type="checkbox" ${it.fait ? 'checked' : ''} onchange="tick(${i}, this.checked, this)"><span>${esc(it.tache)}${it.note ? '<small>' + esc(it.note) + '</small>' : ''}</span></label>`;
+  });
+  $('lstBody').innerHTML = h || (lstOnlyTodo && lst.length ? '<p class="empty">Tous les éléments sont déjà cochés !</p>' : '<p class="empty">Liste vide.</p>');
+  prog(false);
 }
-function prog(){
+function prog(fromUser){
   const f = lst.filter(x => x.fait).length;
+  const pct = lst.length ? Math.round(100 * f / lst.length) : 0;
+  const full = lst.length > 0 && f === lst.length;
   $('lstHead').innerHTML = '<b>' + f + '</b> / ' + lst.length + ' faits';
-  $('bar').style.width = (lst.length ? Math.round(100 * f / lst.length) : 0) + '%';
+  $('lstPct').textContent = pct + ' %';
+  const bar = $('bar');
+  bar.style.width = pct + '%';
+  bar.classList.toggle('complete', full);
+  const ban = $('lstDoneBanner');
+  if (ban) ban.classList.toggle('show', full);
+  if (full && fromUser) buzz([25, 45, 35]);
 }
-function tick(i, v){
+function tick(i, v, el){
+  buzz(14);
   lst[i].fait = v;
   cpend[lst[i].row] = { row: lst[i].row, tache: lst[i].tache, fait: v };
-  prog(); status('Enregistrement…');
+  drawList();
+  prog(true);
+  if (!navigator.onLine) {
+    setOfflineState(true);
+    status('Hors ligne · En attente de réseau', 'warn');
+    return;
+  }
+  status('Enregistrement…');
   clearTimeout(ctimer); ctimer = setTimeout(cflush, 400);
 }
 function cflush(){
   if (!Object.keys(cpend).length) return;
+  if (!navigator.onLine) { setOfflineState(true); status('Hors ligne · En attente de réseau', 'warn'); return; }
   if (cbusy) { ctimer = setTimeout(cflush, 300); return; }
   cbusy = true;
-  const batch = Object.keys(cpend).map(k => cpend[k]); cpend = {};
+  const sent = Object.assign({}, cpend);
+  const batch = Object.keys(sent).map(k => sent[k]); cpend = {};
   google.script.run
     .withSuccessHandler(() => { cbusy = false; status(Object.keys(cpend).length ? 'Enregistrement…' : 'Enregistré'); })
-    .withFailureHandler(() => { cbusy = false; status('Erreur d\'enregistrement : recharge la liste', true); })
+    .withFailureHandler(() => {
+      cbusy = false;
+      cpend = Object.assign({}, sent, cpend);
+      handleNetFail('Réseau faible · Nouvel essai dans 3s…');
+      clearTimeout(ctimer); ctimer = setTimeout(cflush, 3000);
+    })
     .setChecks(lstName, batch);
 }
 function resetList(){
@@ -588,8 +1279,12 @@ function resetList(){
 function fdirty(){ return Object.keys(fpend.adds).length > 0 || Object.keys(fpend.faits).length > 0; }
 function openFloc(){
   if (saving()) { status('Enregistrement en cours, patiente une seconde…'); return; }
+  flOnlyTodo = false;
   show('floc'); status(''); $('titre').textContent = 'Flocages à faire';
-  $('flBody').innerHTML = '<p class="empty">Chargement…</p>';
+  $('flTodoBtn').classList.remove('on');
+  $('flDoneBanner').classList.remove('show');
+  $('flHead').innerHTML = '<b>0</b> à faire sur 0';
+  $('flBody').innerHTML = skelHTML(4, true);
   google.script.run.withSuccessHandler(d => {
     fl.joueurs = d.joueurs; fl.items = d.items; fl.sel = {};
     d.items.forEach(i => {
@@ -599,29 +1294,49 @@ function openFloc(){
     renderFloc();
   }).getFlocageData();
 }
+function toggleFlTodo(){
+  buzz(12);
+  flOnlyTodo = !flOnlyTodo;
+  $('flTodoBtn').classList.toggle('on', flOnlyTodo);
+  renderFloc();
+}
 const CLS = { 'Blanc': 'blanc', 'Noir': 'noir', 'Doré': 'dore', 'Vert': 'vert' };
+function updateFlocHeader(fromUser){
+  const restants = fl.items.filter(i => !i.fait).length;
+  const allDone = fl.items.length > 0 && restants === 0;
+  $('flHead').innerHTML = '<b>' + restants + '</b> à faire sur ' + fl.items.length;
+  const nb = $('navFlBadge');
+  if (nb) { nb.style.display = restants ? 'flex' : 'none'; nb.textContent = restants; }
+  const ban = $('flDoneBanner');
+  if (ban) ban.classList.toggle('show', allDone);
+  if (allDone && fromUser) buzz([25, 45, 35]);
+}
 function renderFloc(){
   let g = null, h = '';
-  $('flHead').innerHTML = '<b>' + fl.items.filter(i => !i.fait).length + '</b> à faire sur ' + fl.items.length;
-  fl.items.forEach((it, i) => {
+  updateFlocHeader(false);
+  const visibles = fl.items.map((it, i) => ({ it, i })).filter(x => !flOnlyTodo || !x.it.fait);
+  visibles.forEach(({ it, i }) => {
     const k = it.maillot + '|' + it.taille;
     if (k !== g) {
       g = k;
-      const n = fl.items.filter(x => x.maillot === it.maillot && x.taille === it.taille).length;
+      const n = visibles.filter(x => x.it.maillot === it.maillot && x.it.taille === it.taille).length;
       h += '<div class="mh mh-' + (CLS[it.maillot] || 'blanc') + '"><div>' + esc(it.maillot.toUpperCase()) + ' · taille ' + esc(it.taille || '?') + '</div><span>' + n + '</span></div>';
     }
-    h += `<label class="chk c-${CLS[it.maillot] || 'blanc'}"><input type="checkbox" ${it.fait ? 'checked' : ''} onchange="faitFloc(${i}, this.checked)"><span><b>${esc(String(it.nomFloc).toUpperCase())}</b> ${esc(it.numero)}${it.u21 ? '<span class="u21Tag">CACHER UNIBET (-21)</span>' : ''}</span></label>`;
+    h += `<label class="chk c-${CLS[it.maillot] || 'blanc'}${it.fait ? ' done' : ''}"><input type="checkbox" ${it.fait ? 'checked' : ''} onchange="faitFloc(${i}, this.checked, this)"><span><b>${esc(String(it.nomFloc).toUpperCase())}</b> ${esc(it.numero)}${it.u21 ? '<span class="u21Tag">CACHER UNIBET (-21)</span>' : ''}</span></label>`;
   });
-  $('flBody').innerHTML = h || '<p class="empty">Rien à floquer pour le moment. Appuie sur « Ajouter ou retirer ».</p>';
+  $('flBody').innerHTML = h || (flOnlyTodo && fl.items.length ? '<p class="empty">Tous les flocages sont déjà cochés !</p>' : '<p class="empty">Rien à floquer pour le moment. Appuie sur « + Ajouter ».</p>');
 }
-function faitFloc(i, v){
+function faitFloc(i, v, el){
+  buzz(14);
   const it = fl.items[i]; it.fait = v;
   const fk = it.row ? ('row:' + it.row) : (it.joueur + '|' + it.maillot + '|' + (it.choix || '') + '|' + i);
   fpend.faits[fk] = { row: it.row, joueur: it.joueur, maillot: it.maillot, choix: it.choix || '', fait: v };
-  $('flHead').innerHTML = '<b>' + fl.items.filter(x => !x.fait).length + '</b> à faire sur ' + fl.items.length;
+  if (flOnlyTodo) renderFloc();
+  else if (el && el.parentNode) el.parentNode.classList.toggle('done', v);
+  updateFlocHeader(true);
   fqueue();
 }
-function openPick(){ show('pick'); status(''); $('titre').textContent = 'Ajouter des flocages'; $('pq').value = ''; drawPick(); }
+function openPick(){ show('pick'); status(''); $('titre').textContent = 'Ajouter des flocages'; $('pq').value = ''; syncClr('pq','pqClr'); drawPick(); }
 function tailleDe(j, m){ return (m === 'Vert' && j.vert) ? j.vert : j.taille; }
 function drawPick(){
   const s = $('pq').value.toLowerCase();
@@ -637,6 +1352,7 @@ function drawPick(){
     '</div></div>').join('') || '<p class="empty">Aucun joueur. Importe l\'onglet Joueurs dans le Sheet.</p>';
 }
 function chgFloc(el, d){
+  buzz(14);
   const j = el.dataset.j, m = el.dataset.m, c = el.dataset.c || '', k = j + '|' + m + '|' + c;
   const nx = Math.max(0, (fl.sel[k] || 0) + d);
   fl.sel[k] = nx;
@@ -644,19 +1360,31 @@ function chgFloc(el, d){
   drawPick();
   fqueue();
 }
-function fqueue(){ status('Enregistrement…'); clearTimeout(ftimer); ftimer = setTimeout(fflush, 500); }
+function fqueue(){
+  if (!navigator.onLine) { setOfflineState(true); status('Hors ligne · En attente de réseau', 'warn'); return; }
+  status('Enregistrement…'); clearTimeout(ftimer); ftimer = setTimeout(fflush, 500);
+}
 function fflush(){
   if (!fdirty()) return;
+  if (!navigator.onLine) { setOfflineState(true); status('Hors ligne · En attente de réseau', 'warn'); return; }
   if (fbusy) { ftimer = setTimeout(fflush, 300); return; }
   fbusy = true;
-  const a = fpend.adds, f = Object.keys(fpend.faits).map(k => fpend.faits[k]);
+  const sentA = Object.assign({}, fpend.adds), sentF = Object.assign({}, fpend.faits);
+  const a = sentA, f = Object.keys(sentF).map(k => sentF[k]);
   fpend = { adds: {}, faits: {} };
   google.script.run
     .withSuccessHandler(() => { fbusy = false; status(fdirty() ? 'Enregistrement…' : 'Enregistré'); })
-    .withFailureHandler(() => { fbusy = false; status('Erreur d\'enregistrement : recharge la page', true); })
+    .withFailureHandler(() => {
+      fbusy = false;
+      fpend.adds = Object.assign({}, sentA, fpend.adds);
+      fpend.faits = Object.assign({}, sentF, fpend.faits);
+      handleNetFail('Réseau faible · Nouvel essai dans 3s…');
+      clearTimeout(ftimer); ftimer = setTimeout(fflush, 3000);
+    })
     .majFlocages(a, f);
 }
 function doneFloc(){
+  if (!navigator.onLine) { status('Hors ligne · Patiente le retour du réseau', 'warn'); return; }
   if (fdirty() || fbusy) { clearTimeout(ftimer); fflush(); status('Enregistrement…'); setTimeout(doneFloc, 400); return; }
   openFloc();
 }
@@ -672,26 +1400,33 @@ function lgDirty(){ return Object.keys(lgPend).length > 0; }
 function openLinge(){
   if (saving()) { status('Enregistrement en cours, patiente une seconde…'); return; }
   lgOnlyPos = false;
+  if ($('lq')) { $('lq').value = ''; syncClr('lq', 'lqClr'); }
   show('linge'); status(''); $('titre').textContent = 'Linge non rangé'; $('lgLink').innerHTML = '';
-  $('lgBody').innerHTML = '<p class="empty">Chargement…</p>';
+  $('lgBody').innerHTML = skelHTML(5, true);
   google.script.run.withSuccessHandler(list => {
     lg = list; drawLinge();
     if (!lg.length) status('Aucun joueur : importe l\'onglet Joueurs dans le Sheet.', true);
   }).getLinge();
 }
 function toggleLgFilter(){
+  buzz(12);
   lgOnlyPos = !lgOnlyPos;
   drawLinge();
 }
 function drawLinge(){
   const btn = $('lgFilterBtn');
   if (btn) btn.classList.toggle('on', lgOnlyPos);
-  const rows = lg.map((p, i) => ({ p, i })).filter(x => !lgOnlyPos || x.p.n > 0);
+  const s = ($('lq') ? $('lq').value : '').toLowerCase();
+  const rows = lg.map((p, i) => ({ p, i })).filter(x => {
+    if (lgOnlyPos && x.p.n <= 0) return false;
+    if (s && !(x.p.nomFloc + ' ' + x.p.nom + ' ' + x.p.numero).toLowerCase().includes(s)) return false;
+    return true;
+  });
   $('lgBody').innerHTML = rows.length ? rows.map(({ p, i }) =>
     `<div class="row lg"><span class="lgn"><b>${esc(p.nomFloc)}</b><small>${esc(p.numero)}</small></span>` +
     `<button class="b" aria-label="Moins" onclick="lgChg(${i}, -1)">−</button><span class="lgq" id="lgq${i}">${p.n}</span>` +
     `<button class="b" aria-label="Plus" onclick="lgChg(${i}, 1)">+</button></div>`).join('')
-    : '<p class="empty">Aucun joueur avec des oublis.</p>';
+    : '<p class="empty">Aucun joueur trouvé.</p>';
   lgTotal();
 }
 function lgTotal(){
@@ -699,20 +1434,28 @@ function lgTotal(){
   $('lgHead').innerHTML = 'Total : <b>' + t + '</b> pièce' + (t > 1 ? 's' : '');
 }
 function lgChg(i, d){
+  buzz(14);
   const p = lg[i], nx = Math.max(0, p.n + d), a = nx - p.n;
   if (!a) return;
   p.n = nx;
   if (lgOnlyPos) drawLinge(); else $('lgq' + i).textContent = nx;
   lgPend[p.nom] = (lgPend[p.nom] || 0) + a; lgTotal();
+  if (!navigator.onLine) { setOfflineState(true); status('Hors ligne · En attente de réseau', 'warn'); return; }
   status('Enregistrement…'); clearTimeout(lgTimer); lgTimer = setTimeout(lgFlush, 500);
 }
 function lgFlush(){
   if (!lgDirty()) return;
+  if (!navigator.onLine) { setOfflineState(true); status('Hors ligne · En attente de réseau', 'warn'); return; }
   if (lgBusy) { lgTimer = setTimeout(lgFlush, 300); return; }
-  lgBusy = true; const batch = lgPend; lgPend = {};
+  lgBusy = true; const batch = Object.assign({}, lgPend); lgPend = {};
   google.script.run
     .withSuccessHandler(list => { lgBusy = false; if (lgDirty()) return; lg = list; drawLinge(); status('Enregistré'); })
-    .withFailureHandler(() => { lgBusy = false; lgPend = {}; status('Erreur d\'enregistrement : recharge la page', true); })
+    .withFailureHandler(() => {
+      lgBusy = false;
+      Object.keys(batch).forEach(k => { lgPend[k] = (lgPend[k] || 0) + batch[k]; });
+      handleNetFail('Réseau faible · Nouvel essai dans 3s…');
+      clearTimeout(lgTimer); lgTimer = setTimeout(lgFlush, 3000);
+    })
     .majLinge(batch);
 }
 function lingePDF(){
@@ -729,7 +1472,7 @@ function lingePDF(){
         '<a class="act" href="' + esc(res.url) + '" target="_blank">Ouvrir le PDF</a>' +
         '<a class="act gold" href="https://wa.me/?text=' + waTxt + '" target="_blank">Envoyer au capitaine sur WhatsApp</a>';
     })
-    .withFailureHandler(e => { lgBusy = false; status((e && e.message ? e.message : 'Échec de la création du PDF').replace(/^Error: /, ''), true); })
+    .withFailureHandler(e => { lgBusy = false; handleNetFail((e && e.message ? e.message : 'Échec de la création du PDF').replace(/^Error: /, '')); })
     .exporterLingePDF();
 }
 
@@ -741,7 +1484,7 @@ function toggleHist(){
   loadHist();
 }
 function loadHist(){
-  const h = $('hist'); h.style.display = 'block'; h.innerHTML = '<p class="empty">Chargement…</p>';
+  const h = $('hist'); h.style.display = 'block'; h.innerHTML = skelHTML(3, true);
   google.script.run.withSuccessHandler(res => {
     h.innerHTML = (res.rows.length ? res.rows.map(r =>
       '<div class="hl' + (r.note ? ' off' : '') + '"><span>' + esc(r.date) + ' · ' + esc(r.taille) + '</span><span>' + r.avant + ' → ' + r.apres + (r.note ? ' (' + esc(r.note) + ')' : '') + '</span></div>').join('')
@@ -755,7 +1498,7 @@ function undoLast(){
   status('Annulation…');
   google.script.run
     .withSuccessHandler(res => { lignes = res.lignes; draw(); status('Dernier mouvement annulé'); loadHist(); })
-    .withFailureHandler(e => status((e && e.message ? e.message : 'Annulation impossible').replace(/^Error: /, ''), true))
+    .withFailureHandler(e => handleNetFail((e && e.message ? e.message : 'Annulation impossible').replace(/^Error: /, '')))
     .annulerDernier(code);
 }
 
@@ -764,6 +1507,7 @@ function openOrder(){
   if (saving()) { status('Enregistrement en cours, patiente une seconde…'); return; }
   show('order'); status(''); $('ordLink').innerHTML = '';
   $('titre').textContent = 'À commander';
+  $('ordList').innerHTML = skelHTML(3, true);
   google.script.run.withSuccessHandler(groups => {
     $('ordList').innerHTML = groups.length ? groups.map(g => '<div class="ord"><b>' + esc(g.titre) + '</b>' +
       g.lignes.map(r => '<div><span>' + esc(r.taille) + '</span><small>stock ' + r.qte + ', seuil ' + r.seuil + '</small><b>+' + r.aCommander + '</b></div>').join('') + '</div>').join('')
@@ -772,6 +1516,7 @@ function openOrder(){
   }).getOrder();
 }
 function copyOrder(){
+  buzz(14);
   const t = $('ordText'); t.select(); t.setSelectionRange(0, 99999);
   let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
   status(ok ? 'Liste copiée' : 'Copie impossible ici : sélectionne le texte et copie-le à la main', !ok);
@@ -783,15 +1528,15 @@ function makeTab(){
       status(res.n + ' lignes dans l\'onglet Commande');
       $('ordLink').innerHTML = '<a class="act" href="' + esc(res.url) + '" target="_blank">Ouvrir le Sheet</a>';
     })
-    .withFailureHandler(() => status('Échec de la création de l\'onglet', true))
+    .withFailureHandler(() => handleNetFail('Échec de la création de l\'onglet'))
     .creerOngletCommande();
 }
 
-/* ---------- Article ---------- */
+/* ---------- Article & Appui long sur + / - ---------- */
 function openItem(c){
   code = c; show('item'); status('');
   $('titre').textContent = 'Chargement…';
-  $('list').innerHTML = ''; $('photo').style.display = 'none'; $('hist').style.display = 'none';
+  $('list').innerHTML = skelHTML(4, true); $('photo').style.display = 'none'; $('hist').style.display = 'none';
   google.script.run.withSuccessHandler(res => {
     $('titre').textContent = res.titre;
     const img = $('photo');
@@ -800,12 +1545,32 @@ function openItem(c){
     if (!lignes.length) status('Aucune taille pour ce code. Vérifie le code dans le Sheet.', true);
   }).getRows(c);
 }
+function startHold(i, d){
+  stopHold();
+  holdFired = false;
+  holdDelay = setTimeout(() => {
+    holdFired = true;
+    buzz(20);
+    chg(i, d);
+    holdStep = setInterval(() => chg(i, d), 95);
+  }, 420);
+}
+function stopHold(){
+  clearTimeout(holdDelay);
+  clearInterval(holdStep);
+  holdDelay = null;
+  holdStep = null;
+}
+function clickHold(i, d){
+  if (holdFired) { holdFired = false; return; }
+  chg(i, d);
+}
 function draw(){
   $('list').innerHTML = lignes.map((r, i) =>
     `<div class="row${r.seuil !== null && r.qte < r.seuil ? ' low' : ''}"><span class="t">${esc(r.taille)}</span>
-      <button class="b" aria-label="Retirer un" onclick="chg(${i},-1)">−</button>
+      <button class="b" aria-label="Retirer un" onpointerdown="startHold(${i},-1)" onpointerup="stopHold()" onpointerleave="stopHold()" onpointercancel="stopHold()" onclick="clickHold(${i},-1)">−</button>
       <input id="q${i}" type="number" inputmode="numeric" min="0" value="${r.qte}" onfocus="this.select()" onchange="setQ(${i},this.value)" aria-label="Quantité ${esc(r.taille)}">
-      <button class="b" aria-label="Ajouter un" onclick="chg(${i},1)">+</button></div>`).join('');
+      <button class="b" aria-label="Ajouter un" onpointerdown="startHold(${i},1)" onpointerup="stopHold()" onpointerleave="stopHold()" onpointercancel="stopHold()" onclick="clickHold(${i},1)">+</button></div>`).join('');
   total();
 }
 function mark(i){
@@ -820,6 +1585,7 @@ function total(){
 function chg(i, d){
   const r = lignes[i], next = Math.max(0, r.qte + d), applied = next - r.qte;
   if (!applied) return;
+  buzz(12);
   r.qte = next; $('q' + i).value = next; mark(i);
   const p = pending[r.taille] || { set: null, d: 0 };
   p.d += applied; pending[r.taille] = p;
@@ -834,12 +1600,16 @@ function setQ(i, v){
   pending[r.taille] = { set: n, d: 0 };
   total(); queue();
 }
-function queue(){ status('Modification en cours…'); clearTimeout(timer); timer = setTimeout(flush, 500); }
+function queue(){
+  if (!navigator.onLine) { setOfflineState(true); status('Hors ligne · En attente de réseau', 'warn'); return; }
+  status('Modification en cours…'); clearTimeout(timer); timer = setTimeout(flush, 500);
+}
 function flush(){
   if (!Object.keys(pending).length) return;
+  if (!navigator.onLine) { setOfflineState(true); status('Hors ligne · En attente de réseau', 'warn'); return; }
   if (busy) { timer = setTimeout(flush, 300); return; }
   busy = true;
-  const batch = pending; pending = {};
+  const batch = Object.assign({}, pending); pending = {};
   google.script.run
     .withSuccessHandler(res => {
       busy = false;
@@ -849,13 +1619,21 @@ function flush(){
       status('Enregistré');
     })
     .withFailureHandler(() => {
-      busy = false; pending = {};
-      openItem(code);
-      status('Non enregistré. Le stock réel est rechargé.', true);
+      busy = false;
+      Object.keys(batch).forEach(k => {
+        if (!pending[k]) pending[k] = batch[k];
+        else if (pending[k].set === null) {
+          if (batch[k].set !== null) pending[k] = { set: batch[k].set + pending[k].d, d: 0 };
+          else pending[k].d += batch[k].d;
+        }
+      });
+      handleNetFail('Réseau faible · Nouvel essai dans 3s…');
+      clearTimeout(timer); timer = setTimeout(flush, 3000);
     })
     .applyChanges(code, batch);
 }
 
+syncHdrHeight();
 if (START) openItem(START); else if (START_L) openList(START_L, START_S); else home();
 </script>
 </body>
