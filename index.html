@@ -2,32 +2,77 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#121212">
+  <!-- Sans viewport-fit=cover : le téléphone garde lui-même l'app hors de l'encoche et de la barre du bas -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <title>RCSC Stock</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-512.png">
+  <link rel="preconnect" href="https://script.google.com">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background-color: #121212; }
-    iframe { position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: none; }
+    html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #000; }
+    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: none; }
+    #attente {
+      position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+      background: #000; color: #f6f5f2; font: 600 18px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      transition: opacity .2s, visibility .2s;
+    }
+    #attente.pret { opacity: 0; visibility: hidden; }
+    #attente i { width: 128px; height: 8px; background: repeating-linear-gradient(90deg, #fff 0 4px, #000 4px 8px); animation: zebre .7s linear infinite; }
+    #attente button { min-height: 52px; padding: 0 24px; border: 0; border-radius: 12px; background: #d9b45b; color: #0b0b0c; font: inherit; font-weight: 700; }
+    #attente:not(.bloque) :is(p, button), #attente.bloque i { display: none; }
+    @keyframes zebre { to { background-position: 16px 0; } }
+    @media (prefers-reduced-motion: reduce) { #attente i { animation: none; } }
   </style>
 </head>
 <body>
-  <iframe 
+  <iframe
     id="appFrame"
-    allow="camera; microphone; geolocation; clipboard-read; clipboard-write"
+    title="RCSC Stock"
+    allow="camera; microphone; geolocation; clipboard-read; clipboard-write; web-share"
     allowfullscreen>
   </iframe>
+  <div id="attente">
+    <img src="icon-192.png" width="120" height="120" alt="">
+    <i role="progressbar" aria-label="Chargement"></i>
+    <p id="message" role="alert"></p>
+    <button id="relance">Réessayer</button>
+  </div>
 
   <script>
     const baseUrl = "https://script.google.com/macros/s/AKfycbyq1aUJsWNRsXZugDRFWNb9KcWYY0gJYaEP9lZxuRlvaaeVZu0WpVUuAzb5bs3273y0/exec";
-    // Transmet automatiquement ?code=..., ?liste=..., ?section=... à l'application
-    document.getElementById("appFrame").src = baseUrl + window.location.search;
+    const cadre = document.getElementById("appFrame"), attente = document.getElementById("attente");
+    let pret = false, minuterie = 0;
+
+    function bloque(message) {
+      document.getElementById("message").textContent = message;
+      attente.classList.add("bloque");
+    }
+    function ouvre() {
+      clearTimeout(minuterie);
+      if (!navigator.onLine) return bloque("Pas de réseau");
+      attente.classList.remove("bloque");
+      minuterie = setTimeout(bloque, 20000, "La connexion est lente");
+      // Transmet automatiquement ?code=..., ?liste=..., ?section=... à l'application
+      cadre.src = baseUrl + window.location.search;
+    }
+    function montre() {
+      clearTimeout(minuterie);
+      pret = true;
+      attente.classList.add("pret");
+    }
+
+    // L'app prévient quand elle est affichée ; sans nouvelles d'elle, on montre ce que Google a répondu
+    addEventListener("message", e => { if (e.data === "rcsc:ready") montre(); });
+    cadre.addEventListener("load", () => { if (cadre.src) { clearTimeout(minuterie); minuterie = setTimeout(montre, 2500); } });
+    addEventListener("online", () => { if (!pret) ouvre(); });
+    document.getElementById("relance").addEventListener("click", ouvre);
+    ouvre();
   </script>
 </body>
 </html>
