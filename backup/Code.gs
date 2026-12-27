@@ -16,30 +16,16 @@ function doGet(e) {
 function sheet_() { return SpreadsheetApp.getActive().getSheetByName(SHEET); }
 function titre_(r) { return r[3] + ' (' + r[4] + ' / ' + r[5] + ')'; }
 function num_(v) { return (v === '' || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v); }
-function photoUrl_(v, w) { const m = String(v || '').match(/[-\w]{25,}/); return m ? 'https://drive.google.com/thumbnail?id=' + m[0] + '&sz=w' + w : ''; }
-
-function buildResult_(data, code) {
-  const rows = data.slice(1).filter(r => String(r[0]) === code);
-  const withPhoto = rows.find(r => r[7]);
-  return {
-    code: code,
-    titre: rows.length ? titre_(rows[0]) : 'Article introuvable',
-    photo: withPhoto ? photoUrl_(withPhoto[7], 700) : '',
-    lignes: rows.map(r => ({
-      taille: String(r[1]),
-      qte: Number(r[2]) || 0,
-      seuil: num_(r[8]),
-      cible: num_(r[9])
-    }))
-  };
+function photoUrl_(v, w) {
+  const m = String(v || '').match(/[-\w]{25,}/);
+  return m ? 'https://drive.google.com/thumbnail?id=' + m[0] + '&sz=w' + w : '';
 }
 
-function getRows(code) { return buildResult_(sheet_().getDataRange().getValues(), String(code)); }
-
+// ---------- Stock & Articles ----------
 function listArticles() {
   const map = {};
   sheet_().getDataRange().getValues().slice(1).forEach(r => {
-    const c = String(r[0]);
+    const c = String(r[0] || '').trim();
     if (!c) return;
     const a = map[c] || (map[c] = { code: c, titre: titre_(r), total: 0, photo: '', bas: 0 });
     const q = Number(r[2]) || 0, s = num_(r[8]);
@@ -50,71 +36,82 @@ function listArticles() {
   return Object.keys(map).map(k => map[k]);
 }
 
+function getRows(code) {
+  code = String(code || '').trim();
+  const data = sheet_().getDataRange().getValues();
+  const lignes = [];
+  let titre = '', photo = '';
+  for (let i = 1; i < data.length; i++) {
+    const r = data[i];
+    if (String(r[0] || '').trim() !== code) continue;
+    if (!titre) titre = titre_(r);
+    if (!photo && r[7]) photo = photoUrl_(r[7], 700);
+    lignes.push({
+      row: i + 1,
+      taille: String(r[1]),
+      qte: Number(r[2]) || 0,
+      seuil: num_(r[8]),
+      cible: num_(r[9])
+    });
+  }
+  return { code, titre: titre || 'Article introuvable', photo, lignes };
+}
+
+function ensureLogSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let log = ss.getSheetByName(LOG);
+  if (!log) {
+    log = ss.insertSheet(LOG);
+    log.appendRow(['Date', 'Code', 'Taille', 'Avant', 'Après', 'Variation', 'Note']);
+  }
+  return log;
+}
+
+function applyChanges(code, changes) {
+  code = String(code || '').trim();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = sheet_();
+    const log = ensureLogSheet_();
+    const data = sh.getDataRange().getValues();
+    const logRows = [];
+    if (changes && typeof changes === 'object') {
+      for (let i = 1; i < data.length; i++) {
+        const r = data[i];
+        if (String(r[0] || '').trim() !== code) continue;
+        const taille = String(r[1]);
+        const c = changes[taille];
+        if (!c) continue;
+        const avant = Number(r[2]) || 0;
+        const base = (c.set !== null && c.set !== undefined) ? Number(c.set) : avant;
+        const apres = Math.min(99999, Math.max(0, Math.floor(base + (Number(c.d) || 0))));
+        if (apres === avant) continue;
+        sh.getRange(i + 1, 3).setValue(apres);
+        logRows.push([new Date(), code, taille, avant, apres, apres - avant, '']);
+      }
+    }
+    if (logRows.length) {
+      log.getRange(log.getLastRow() + 1, 1, logRows.length, 7).setValues(logRows);
+    }
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return getRows(code);
+}
+
 function getOrder() {
   const out = {};
   sheet_().getDataRange().getValues().slice(1).forEach(r => {
-    const c = String(r[0]);
+    const c = String(r[0] || '').trim();
     const s = num_(r[8]), cible = num_(r[9]), q = Number(r[2]) || 0;
     if (!c || s === null || q >= s) return;
-    const n = Math.max(0, (cible !== null ? cible : s) - q);
-    if (!n) return;
+    const n = Math.max(1, (cible !== null ? cible : s) - q);
     const a = out[c] || (out[c] = { code: c, titre: titre_(r), lignes: [] });
     a.lignes.push({ taille: String(r[1]), qte: q, seuil: s, aCommander: n });
   });
   return Object.keys(out).map(k => out[k]);
-}
-
-function applyChanges(code, changes) {
-  code = String(code);
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
-    const ss = SpreadsheetApp.getActive();
-    const sh = ss.getSheetByName(SHEET);
-    let log = ss.getSheetByName(LOG);
-    if (!log) {
-      log = ss.insertSheet(LOG);
-      log.appendRow(['Date', 'Code', 'Taille', 'Avant', 'Après', 'Variation', 'Note']);
-    }
-    const data = sh.getDataRange().getValues();
-    const logRows = [];
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][0]) !== code) continue;
-      const c = changes[String(data[i][1])];
-      if (!c) continue;
-      const avant = Number(data[i][2]) || 0;
-      const hasSet = c.set !== null && c.set !== undefined;
-      const base = hasSet ? Math.min(99999, Math.max(0, Math.floor(Number(c.set)) || 0)) : avant;
-      const apres = Math.min(99999, Math.max(0, base + (Number(c.d) || 0)));
-      if (apres === avant) continue;
-      sh.getRange(i + 1, 3).setValue(apres);
-      data[i][2] = apres;
-      logRows.push([new Date(), code, String(data[i][1]), avant, apres, apres - avant]);
-    }
-    if (logRows.length) {
-      log.getRange(log.getLastRow() + 1, 1, logRows.length, 6).setValues(logRows);
-    }
-    SpreadsheetApp.flush();
-    return buildResult_(data, code);
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function initialiserSeuils() {
-  const sh = sheet_();
-  const n = sh.getLastRow() - 1;
-  sh.getRange(1, 9, 1, 2).setValues([['Seuil', 'Cible']]);
-  const dep = sh.getRange(2, 7, n, 1).getValues();
-  const cur = sh.getRange(2, 9, n, 2).getValues();
-  const out = cur.map((r, i) => {
-    const d = Number(dep[i][0]) || 0;
-    return [
-      (r[0] === '' && d > 0) ? Math.max(1, Math.round(d * 0.3)) : r[0],
-      (r[1] === '' && d > 0) ? d : r[1]
-    ];
-  });
-  sh.getRange(2, 9, n, 2).setValues(out);
 }
 
 function creerOngletCommande() {
@@ -128,6 +125,67 @@ function creerOngletCommande() {
   return { n: rows.length, url: ss.getUrl() + '#gid=' + sh.getSheetId() };
 }
 
+function getHistorique(code) {
+  code = String(code || '').trim();
+  const log = SpreadsheetApp.getActive().getSheetByName(LOG);
+  if (!log || log.getLastRow() < 2) return { rows: [], annulable: false };
+  const tz = Session.getScriptTimeZone();
+  const data = log.getRange(2, 1, log.getLastRow() - 1, Math.max(7, log.getLastColumn())).getValues();
+  const rows = [];
+  let annulable = false;
+  for (let i = data.length - 1; i >= 0 && rows.length < 15; i--) {
+    const r = data[i];
+    if (String(r[1] || '').trim() !== code) continue;
+    const note = String(r[6] || '').trim();
+    if (!rows.length && !note) annulable = true;
+    rows.push({
+      date: Utilities.formatDate(new Date(r[0]), tz, 'dd/MM HH:mm'),
+      taille: String(r[2]),
+      avant: Number(r[3]) || 0,
+      apres: Number(r[4]) || 0,
+      delta: Number(r[5]) || 0,
+      note: note
+    });
+  }
+  return { rows, annulable };
+}
+
+function annulerDernier(code) {
+  code = String(code || '').trim();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const log = SpreadsheetApp.getActive().getSheetByName(LOG);
+    if (!log || log.getLastRow() < 2) throw new Error('Aucun mouvement à annuler');
+    const data = log.getRange(2, 1, log.getLastRow() - 1, Math.max(7, log.getLastColumn())).getValues();
+    let targetIdx = -1;
+    for (let i = data.length - 1; i >= 0; i--) {
+      if (String(data[i][1] || '').trim() === code) {
+        if (String(data[i][6] || '').trim()) throw new Error('Dernier mouvement déjà annulé');
+        targetIdx = i;
+        break;
+      }
+    }
+    if (targetIdx < 0) throw new Error('Aucun mouvement à annuler');
+    const r = data[targetIdx];
+    const taille = String(r[2]);
+    const avant = Number(r[3]) || 0;
+    const sh = sheet_();
+    const sData = sh.getDataRange().getValues();
+    for (let i = 1; i < sData.length; i++) {
+      if (String(sData[i][0] || '').trim() === code && String(sData[i][1]) === taille) {
+        sh.getRange(i + 1, 3).setValue(avant);
+        break;
+      }
+    }
+    log.getRange(targetIdx + 2, 7).setValue('Annulé');
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return getRows(code);
+}
+
 // ---------- Check-lists ----------
 function listesSheet_() { return SpreadsheetApp.getActive().getSheetByName('Listes'); }
 
@@ -136,8 +194,8 @@ function getListes() {
   if (!sh) return [];
   const map = {}, ordre = [];
   sh.getDataRange().getValues().slice(1).forEach(r => {
-    const l = String(r[0]).trim();
-    if (!l || !String(r[2]).trim()) return;
+    const l = String(r[0] || '').trim();
+    if (!l || !String(r[2] || '').trim()) return;
     if (!map[l]) { map[l] = { nom: l, total: 0, fait: 0 }; ordre.push(l); }
     map[l].total++;
     if (r[4] === true) map[l].fait++;
@@ -149,21 +207,32 @@ function getListe(nom) {
   const sh = listesSheet_();
   const items = [];
   if (!sh) return items;
+  nom = String(nom || '').trim();
   sh.getDataRange().getValues().forEach((r, i) => {
-    if (i === 0 || String(r[0]).trim() !== nom || !String(r[2]).trim()) return;
-    items.push({ row: i + 1, section: String(r[1]), tache: String(r[2]), note: String(r[3] || ''), fait: r[4] === true });
+    if (i === 0 || String(r[0] || '').trim() !== nom || !String(r[2] || '').trim()) return;
+    items.push({
+      row: i + 1,
+      section: String(r[1] || '').trim(),
+      tache: String(r[2] || '').trim(),
+      note: String(r[3] || '').trim(),
+      fait: r[4] === true
+    });
   });
   return items;
 }
 
-function setChecks(nom, changes) {
+function setChecks(nom, batch) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     const sh = listesSheet_();
-    changes.forEach(c => {
-      if (String(sh.getRange(c.row, 3).getValue()) === c.tache && String(sh.getRange(c.row, 1).getValue()).trim() === nom) {
-        sh.getRange(c.row, 5).setValue(!!c.fait);
+    const listNom = String(nom || '').trim();
+    (batch || []).forEach(c => {
+      const row = Number(c.row);
+      if (row > 1 && row <= sh.getLastRow()) {
+        if (!listNom || String(sh.getRange(row, 1).getValue()).trim() === listNom) {
+          sh.getRange(row, 5).setValue(!!c.fait);
+        }
       }
     });
     SpreadsheetApp.flush();
@@ -180,70 +249,10 @@ function resetListe(nom, section) {
     const n = sh.getLastRow() - 1;
     if (n < 1) return;
     const data = sh.getRange(2, 1, n, 5).getValues();
-    sh.getRange(2, 5, n, 1).setValues(data.map(r => [String(r[0]).trim() === nom && (!section || String(r[1]).trim() === section) ? false : r[4]]));
+    sh.getRange(2, 5, n, 1).setValues(data.map(r => [
+      String(r[0]).trim() === nom && (!section || String(r[1]).trim() === section) ? false : r[4]
+    ]));
     SpreadsheetApp.flush();
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-// ---------- Historique et annulation ----------
-function getHistorique(code) {
-  code = String(code);
-  const log = SpreadsheetApp.getActive().getSheetByName(LOG);
-  const res = { rows: [], annulable: false };
-  if (!log || log.getLastRow() < 2) return res;
-  const rows = log.getRange(2, 1, log.getLastRow() - 1, 7).getValues();
-  for (let i = rows.length - 1; i >= 0 && res.rows.length < 10; i--) {
-    const r = rows[i];
-    if (String(r[1]) !== code) continue;
-    const note = String(r[6] || '');
-    if (!res.rows.length && note === '') res.annulable = true;
-    else if (note === '' && !res.annulable) res.annulable = true;
-    res.rows.push({
-      date: Utilities.formatDate(new Date(r[0]), Session.getScriptTimeZone(), 'dd/MM HH:mm'),
-      taille: String(r[2]),
-      avant: r[3],
-      apres: r[4],
-      note: note
-    });
-  }
-  return res;
-}
-
-function annulerDernier(code) {
-  code = String(code);
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
-    const log = SpreadsheetApp.getActive().getSheetByName(LOG);
-    if (!log || log.getLastRow() < 2) throw new Error('Aucun mouvement à annuler');
-    const n = log.getLastRow() - 1;
-    const rows = log.getRange(2, 1, n, 7).getValues();
-    let idx = -1;
-    for (let i = n - 1; i >= 0; i--) {
-      if (String(rows[i][1]) === code && String(rows[i][6] || '') === '') {
-        idx = i;
-        break;
-      }
-    }
-    if (idx < 0) throw new Error('Aucun mouvement à annuler pour cet article');
-    const r = rows[idx];
-    const sh = sheet_();
-    const data = sh.getDataRange().getValues();
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][0]) === code && String(data[i][1]) === String(r[2])) {
-        if ((Number(data[i][2]) || 0) !== Number(r[4])) throw new Error('Le stock a changé depuis ce mouvement : annulation impossible');
-        sh.getRange(i + 1, 3).setValue(Number(r[3]));
-        data[i][2] = Number(r[3]);
-        log.getRange(1, 7).setValue('Note');
-        log.getRange(idx + 2, 7).setValue('annulé');
-        log.getRange(log.getLastRow() + 1, 1, 1, 7).setValues([[new Date(), code, String(r[2]), Number(r[4]), Number(r[3]), Number(r[3]) - Number(r[4]), 'annulation']]);
-        SpreadsheetApp.flush();
-        return buildResult_(data, code);
-      }
-    }
-    throw new Error('Ligne du stock introuvable');
   } finally {
     lock.releaseLock();
   }
@@ -277,16 +286,24 @@ function estMoinsDe21_(val) {
 function joueurs_() {
   const sh = SpreadsheetApp.getActive().getSheetByName('Joueurs');
   if (!sh) return [];
-  return sh.getDataRange().getValues().slice(1).filter(r => String(r[2]).trim()).map(r => ({
-    numero: String(r[0]).trim(),
-    gardien: String(r[1]).trim().toLowerCase() === 'oui',
-    nom: String(r[2]).trim(),
-    taille: String(r[3]).trim(),
-    vert: String(r[4]).trim(),
-    flocage: String(r[5] || '').trim(),
-    autres: String(r[6] || '').split(/[,;\s]+/).filter(Boolean),
-    u21: estMoinsDe21_(r[7])
-  }));
+  // Colonnes Joueurs : A Numéro | B Gardien | C Nom et Prénom | D Taille | E Vert | F Nom flocage | G Autres tailles | H Date naissance
+  return sh.getDataRange().getValues().slice(1).filter(r => String(r[2]).trim()).map(r => {
+    const tailleBase = String(r[3] || '').trim();
+    const autresRaw = String(r[6] || '').trim();
+    const autres = autresRaw
+      ? autresRaw.split(/[,;/|\s]+/).map(s => s.trim()).filter(s => s && s !== tailleBase)
+      : [];
+    return {
+      numero: String(r[0] || '').trim(),
+      gardien: String(r[1] || '').trim().toLowerCase() === 'oui',
+      nom: String(r[2] || '').trim(),
+      taille: tailleBase,
+      vert: String(r[4] || '').trim(),
+      flocage: String(r[5] || '').trim(),
+      autres: autres,
+      u21: estMoinsDe21_(r[7])
+    };
+  });
 }
 
 function nomFlocage_(j) {
@@ -307,7 +324,7 @@ function flocagesSheet_() {
   if (!sh) {
     sh = ss.insertSheet('Flocages');
     sh.appendRow(['Joueur', 'Maillot', 'Fait', 'Taille']);
-  } else if (!String(sh.getRange(1, 4).getValue())) sh.getRange(1, 4).setValue('Taille');
+  }
   return sh;
 }
 
@@ -315,86 +332,101 @@ function getFlocageData() {
   const js = joueurs_(), byNom = {};
   js.forEach(j => byNom[j.nom] = j);
   const items = [];
-  flocagesSheet_().getDataRange().getValues().slice(1).forEach((r, idx) => {
-    const j = byNom[String(r[0])];
-    if (!j || !String(r[1])) return;
-    const choix = String(r[3] || '').trim();
+  flocagesSheet_().getDataRange().getValues().forEach((r, i) => {
+    if (i === 0) return;
+    const nom = String(r[0] || '').trim();
+    const maillot = String(r[1] || '').trim();
+    const j = byNom[nom];
+    if (!j || !maillot) return;
+    const defTaille = tailleDe_(j, maillot);
+    const savedTaille = String(r[3] || '').trim();
+    const choix = (savedTaille && savedTaille !== defTaille) ? savedTaille : '';
     items.push({
-      row: idx + 2,
+      row: i + 1,
       joueur: j.nom,
-      maillot: String(r[1]),
+      maillot: maillot,
       choix: choix,
       fait: r[2] === true,
       numero: j.numero,
       nomFloc: nomFlocage_(j),
-      taille: choix || tailleDe_(j, String(r[1])),
+      taille: choix || defTaille,
       u21: j.u21
     });
   });
   const rang = (a, v) => { const i = a.indexOf(v); return i < 0 ? 99 : i; };
   items.sort((a, b) => rang(MAILLOTS, a.maillot) - rang(MAILLOTS, b.maillot) || rang(TAILLES, a.taille) - rang(TAILLES, b.taille) || (Number(a.numero) || 0) - (Number(b.numero) || 0));
-  return {
-    joueurs: js.map(j => ({ nom: j.nom, numero: j.numero, gardien: j.gardien, taille: j.taille, vert: j.vert, autres: j.autres, u21: j.u21 })),
-    items: items
-  };
+  const joueursOut = js.map(j => ({
+    nom: j.nom,
+    numero: j.numero,
+    gardien: j.gardien,
+    nomFloc: nomFlocage_(j),
+    taille: j.taille,
+    vert: j.vert,
+    autres: j.autres || [],
+    u21: j.u21
+  }));
+  return { joueurs: joueursOut, items };
 }
 
 function majFlocages(adds, faits) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
+    const js = joueurs_(), byNom = {};
+    js.forEach(j => byNom[j.nom] = j);
+
     const sh = flocagesSheet_();
-    const cle = (j, m, c) => j + '|' + m + '|' + (c || '');
     const vals = sh.getDataRange().getValues();
+
+    if (Array.isArray(faits)) {
+      faits.forEach(f => {
+        const row = Number(f.row);
+        if (row > 1 && row <= vals.length) {
+          sh.getRange(row, 3).setValue(!!f.fait);
+        }
+      });
+    }
+
     const rowsByKey = {};
     vals.forEach((r, i) => {
-      if (i > 0 && r[0]) {
-        const k = cle(r[0], r[1], r[3]);
+      if (i > 0 && r[0] && r[1]) {
+        const nom = String(r[0]).trim();
+        const maillot = String(r[1]).trim();
+        const j = byNom[nom];
+        const defTaille = j ? tailleDe_(j, maillot) : '';
+        const savedTaille = String(r[3] || '').trim();
+        const choix = (savedTaille && savedTaille !== defTaille) ? savedTaille : '';
+        const k = nom + '|' + maillot + '|' + choix;
         if (!rowsByKey[k]) rowsByKey[k] = [];
         rowsByKey[k].push({ row: i + 1, fait: r[2] === true });
       }
     });
 
     const suppr = [];
-    Object.keys(adds).forEach(k => {
-      const a = adds[k];
-      const key = cle(a.joueur, a.maillot, a.choix);
-      const targetQty = Math.max(0, Number(a.qty) || 0);
-      const existing = rowsByKey[key] || [];
-      const diff = targetQty - existing.length;
-
-      if (diff > 0) {
-        for (let n = 0; n < diff; n++) {
-          sh.appendRow([a.joueur, a.maillot, '', a.choix || '']);
-        }
-      } else if (diff < 0) {
-        // Supprime en priorité les lignes non cochées "Fait", en partant du bas
-        const sorted = existing.slice().sort((x, y) => (x.fait === y.fait ? y.row - x.row : (x.fait ? 1 : -1)));
-        for (let n = 0; n < Math.abs(diff); n++) {
-          suppr.push(sorted[n].row);
-        }
-      }
-    });
-
-    suppr.sort((x, y) => y - x).forEach(r => sh.deleteRow(r));
-
-    if (faits && faits.length) {
-      // On met à jour par numéro de ligne exact (ou recalcul après suppression)
-      faits.forEach(f => {
-        if (f.row && !suppr.includes(f.row)) {
-          // Décalage éventuel si des lignes au-dessus ont été supprimées
-          const shift = suppr.filter(r => r < f.row).length;
-          const realRow = f.row - shift;
-          if (realRow > 1 && realRow <= sh.getLastRow()) {
-            sh.getRange(realRow, 3).setValue(!!f.fait);
-          }
+    if (adds && typeof adds === 'object') {
+      Object.values(adds).forEach(a => {
+        if (!a || !a.joueur || !a.maillot) return;
+        const choix = String(a.choix || '').trim();
+        const k = a.joueur + '|' + a.maillot + '|' + choix;
+        const j = byNom[a.joueur];
+        const tailleReel = choix || (j ? tailleDe_(j, a.maillot) : '');
+        const target = Math.max(0, Number(a.qty !== undefined ? a.qty : (a.qte !== undefined ? a.qte : 0)) || 0);
+        const existing = rowsByKey[k] || [];
+        const diff = target - existing.length;
+        if (diff > 0) {
+          for (let n = 0; n < diff; n++) sh.appendRow([a.joueur, a.maillot, false, tailleReel]);
+        } else if (diff < 0) {
+          const sorted = existing.slice().sort((x, y) => (x.fait === y.fait ? y.row - x.row : (x.fait ? 1 : -1)));
+          for (let n = 0; n < Math.abs(diff); n++) suppr.push(sorted[n].row);
         }
       });
     }
+    suppr.sort((x, y) => y - x).forEach(r => sh.deleteRow(r));
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
+  return getFlocageData();
 }
 
 function viderFlocages() {
@@ -420,15 +452,20 @@ function lingeSheet_() {
   return sh;
 }
 
-function lingeData_() {
+function getLinge() {
   const counts = {};
-  lingeSheet_().getDataRange().getValues().slice(1).forEach(r => { if (r[0]) counts[String(r[0])] = Number(r[1]) || 0; });
+  lingeSheet_().getDataRange().getValues().slice(1).forEach(r => {
+    if (r[0]) counts[String(r[0]).trim()] = Number(r[1]) || 0;
+  });
   return joueurs_()
-    .map(j => ({ nom: j.nom, nomFloc: nomFlocage_(j).toUpperCase(), numero: j.numero, n: counts[j.nom] || 0 }))
-    .sort((a, b) => Number(a.numero) - Number(b.numero));
+    .map(j => ({
+      nom: j.nom,
+      nomFloc: nomFlocage_(j),
+      numero: j.numero,
+      n: counts[j.nom] || 0
+    }))
+    .sort((a, b) => (Number(a.numero) || 999) - (Number(b.numero) || 999));
 }
-
-function getLinge() { return lingeData_(); }
 
 function majLinge(deltas) {
   const lock = LockService.getScriptLock();
@@ -436,22 +473,24 @@ function majLinge(deltas) {
   try {
     const sh = lingeSheet_();
     const rowOf = {};
-    sh.getDataRange().getValues().forEach((r, i) => { if (i > 0 && r[0]) rowOf[String(r[0])] = i + 1; });
-    Object.keys(deltas).forEach(nom => {
+    const vals = sh.getDataRange().getValues();
+    vals.forEach((r, i) => {
+      if (i > 0 && r[0]) rowOf[String(r[0]).trim()] = { row: i + 1, qte: Number(r[1]) || 0 };
+    });
+    Object.keys(deltas || {}).forEach(nom => {
       const d = Number(deltas[nom]) || 0;
-      if (!d) return;
       if (rowOf[nom]) {
-        const cur = Number(sh.getRange(rowOf[nom], 2).getValue()) || 0;
-        sh.getRange(rowOf[nom], 2).setValue(Math.max(0, cur + d));
+        const q = Math.max(0, Math.floor(rowOf[nom].qte + d));
+        sh.getRange(rowOf[nom].row, 2).setValue(q);
       } else if (d > 0) {
-        sh.appendRow([nom, d]);
+        sh.appendRow([nom, Math.floor(d)]);
       }
     });
     SpreadsheetApp.flush();
-    return lingeData_();
   } finally {
     lock.releaseLock();
   }
+  return getLinge();
 }
 
 function esc_(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -460,18 +499,18 @@ function exporterLingePDF() {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const liste = lingeData_().filter(x => x.n > 0);
+    const liste = getLinge().filter(x => x.n > 0);
     if (!liste.length) throw new Error('Rien à enregistrer : tous les compteurs sont à zéro');
     const total = liste.reduce((s, x) => s + x.n, 0);
     const now = new Date(), tz = Session.getScriptTimeZone();
-    const nomFichier = 'Linge non rangé ' + Utilities.formatDate(now, tz, 'yyyy-MM-dd HH-mm');
-    const lignes = liste.map(x => '<tr><td>' + esc_(x.numero) + '</td><td>' + esc_(x.nomFloc) + '</td><td style="text-align:right"><b>' + x.n + '</b></td></tr>').join('');
+    const nomFichier = 'Linge non rangé ' + Utilities.formatDate(now, tz, 'yyyy-MM-dd HH-mm') + '.pdf';
+    const lignes = liste.map(x => '<tr><td>' + esc_(x.numero) + '</td><td>' + esc_(x.nom) + '</td><td style="text-align:right"><b>' + x.n + '</b></td></tr>').join('');
     const html = '<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif}table{border-collapse:collapse;width:100%}' +
       'td,th{border-bottom:1px solid #bbb;padding:8px;font-size:14px}th{text-align:left;background:#eee}</style></head><body>' +
       '<h2>Linge non rangé dans les malles</h2><p>' + Utilities.formatDate(now, tz, 'dd/MM/yyyy HH:mm') + '</p>' +
       '<table><tr><th>N°</th><th>Joueur</th><th style="text-align:right">Pièces</th></tr>' + lignes + '</table>' +
       '<p><b>Total : ' + total + ' pièces</b></p></body></html>';
-    const pdf = Utilities.newBlob(html, 'text/html', nomFichier + '.html').getAs('application/pdf').setName(nomFichier + '.pdf');
+    const pdf = Utilities.newBlob(html, 'text/html', nomFichier).getAs('application/pdf').setName(nomFichier);
     const it = DriveApp.getFoldersByName('Linge non rangé');
     const dossier = it.hasNext() ? it.next() : DriveApp.createFolder('Linge non rangé');
     const fichier = dossier.createFile(pdf);
@@ -485,17 +524,14 @@ function exporterLingePDF() {
     const sh = lingeSheet_();
     if (sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);
     SpreadsheetApp.flush();
-    return { url: fichier.getUrl(), total: total, liste: lingeData_() };
+    return { url: fichier.getUrl(), nom: nomFichier, total: total, liste: getLinge() };
   } finally {
     lock.releaseLock();
   }
 }
 
-function autoriserDrive() { Logger.log('Drive autorisé : ' + DriveApp.getRootFolder().getName()); }
-
 // ---------- Pointage, Heures Supp. & Repos ----------
 const CONTRAT_MIN = 38 * 60;
-const REPOS_MIN = 8 * 60;
 
 function pointageSheet_() {
   const ss = SpreadsheetApp.getActive();
@@ -580,7 +616,6 @@ function calcDiffMin_(arr, dep) {
 }
 
 function getPointage() {
-  const ss = SpreadsheetApp.getActive();
   const sh = pointageSheet_();
   const tz = Session.getScriptTimeZone();
   const now = new Date();
@@ -600,7 +635,7 @@ function getPointage() {
     weeksMap[wk] = (weeksMap[wk] || 0) + mins;
 
     if (!dep && arr) {
-      actif = { row: i + 1, date: dt, jour: jr, arrivee: arr, contexte: String(r[7] || '') };
+      actif = { row: i + 1, date: dt, jour: jr, arrivee: arr, depart: '', contexte: String(r[7] || '') };
     }
     if (wk === curWeek) {
       weekMin += mins;
@@ -611,14 +646,12 @@ function getPointage() {
         jour: jr,
         arrivee: arr,
         depart: dep,
-        mins: mins,
+        dureeMin: mins,
         duree: dep ? fmtHM_(mins) : 'En cours',
         contexte: String(r[7] || '')
       });
     }
   }
-
-  entries.sort((a, b) => dateSortKey_(b.date, b.arrivee).localeCompare(dateSortKey_(a.date, a.arrivee)));
 
   let brutSuppMin = 0;
   const allWeeks = Object.keys(weeksMap);
@@ -635,23 +668,22 @@ function getPointage() {
     const r = rRaw[i];
     const dt = cleanDateStr_(r[0], tz);
     if (!dt) continue;
-    const jr = String(r[1] || '').trim().slice(0, 4);
-    const mins = Number(r[2]) || REPOS_MIN;
+    const mins = Number(r[2]) || 480;
     reposMin += mins;
     repos.push({
       row: i + 1,
       date: dt,
-      jour: jr,
-      mins: mins,
+      jour: String(r[1] || '').trim().slice(0, 4),
+      dureeMin: mins,
       duree: fmtHM_(mins),
       note: String(r[4] || '').trim()
     });
   }
+
+  entries.sort((a, b) => dateSortKey_(b.date, b.arrivee).localeCompare(dateSortKey_(a.date, a.arrivee)));
   repos.sort((a, b) => dateSortKey_(b.date, '').localeCompare(dateSortKey_(a.date, '')));
 
   const netSuppMin = brutSuppMin - reposMin;
-  const netSign = netSuppMin > 0 ? '+' : '';
-
   const semaines = allWeeks.sort().reverse().map(w => ({
     semaine: w,
     total: fmtHM_(weeksMap[w]),
@@ -659,23 +691,23 @@ function getPointage() {
     over: weeksMap[w] > CONTRAT_MIN
   }));
 
+  const diff = weekMin - CONTRAT_MIN;
   return {
     semaine: curWeek,
     actif: actif,
     weekMin: weekMin,
     weekStr: fmtHM_(weekMin),
-    diffStr: (weekMin >= CONTRAT_MIN ? '+' : '') + fmtHM_(weekMin - CONTRAT_MIN),
-    over: weekMin > CONTRAT_MIN,
+    diffStr: (diff > 0 ? '+' : '') + fmtHM_(diff),
+    over: diff > 0,
     brutSuppStr: '+' + fmtHM_(brutSuppMin),
     reposMin: reposMin,
     reposStr: fmtHM_(reposMin),
     netSuppMin: netSuppMin,
-    netSuppStr: netSign + fmtHM_(netSuppMin),
-    totalSuppStr: netSign + fmtHM_(netSuppMin),
-    repos: repos,
+    totalSuppStr: (netSuppMin >= 0 ? '+' : '') + fmtHM_(netSuppMin),
     entries: entries,
+    repos: repos,
     semaines: semaines,
-    sheetUrl: ss.getUrl() + '#gid=' + sh.getSheetId()
+    sheetUrl: SpreadsheetApp.getActive().getUrl()
   };
 }
 
@@ -697,9 +729,7 @@ function pointerToggle(contexte) {
     if (openRow > 0) {
       const arr = cleanTimeStr_(sh.getRange(openRow, 4).getValue(), tz);
       const mins = calcDiffMin_(arr, hm);
-      const rng = sh.getRange(openRow, 4, 1, 4);
-      rng.setNumberFormat('@');
-      sh.getRange(openRow, 4, 1, 2).setValues([[arr, hm]]);
+      sh.getRange(openRow, 4, 1, 2).setNumberFormat('@').setValues([[arr, hm]]);
       sh.getRange(openRow, 6, 1, 2).setValues([[mins, fmtHM_(mins)]]);
       if (contexte) sh.getRange(openRow, 8).setValue(contexte);
     } else {
@@ -709,10 +739,7 @@ function pointerToggle(contexte) {
         isoWeek_(now),
         Utilities.formatDate(now, tz, 'dd/MM/yyyy'),
         jourCourt_(now),
-        hm,
-        '',
-        '',
-        '',
+        hm, '', '', '',
         contexte || 'Entraînement'
       ]]);
     }
@@ -733,8 +760,6 @@ function addPointage(dateStr, arr, dep, contexte) {
     if (!dt) throw new Error('Date invalide');
     const cArr = cleanTimeStr_(arr, tz);
     const cDep = dep ? cleanTimeStr_(dep, tz) : '';
-    if (!cArr) throw new Error('Heure d\'arrivée invalide');
-    if (dep && !cDep) throw new Error('Heure de départ invalide');
     const mins = cDep ? calcDiffMin_(cArr, cDep) : '';
     const dur = cDep ? fmtHM_(mins) : '';
     const nextRow = sh.getLastRow() + 1;
@@ -743,10 +768,7 @@ function addPointage(dateStr, arr, dep, contexte) {
       isoWeek_(dt),
       Utilities.formatDate(dt, tz, 'dd/MM/yyyy'),
       jourCourt_(dt),
-      cArr,
-      cDep,
-      mins,
-      dur,
+      cArr, cDep, mins, dur,
       contexte || 'Entraînement'
     ]]);
     SpreadsheetApp.flush();
@@ -761,10 +783,9 @@ function editPointage(row, arr, dep, contexte) {
   lock.waitLock(10000);
   try {
     const sh = pointageSheet_();
-    const cArr = cleanTimeStr_(arr, Session.getScriptTimeZone());
-    const cDep = dep ? cleanTimeStr_(dep, Session.getScriptTimeZone()) : '';
-    if (!cArr) throw new Error('Heure d\'arrivée invalide');
-    if (dep && !cDep) throw new Error('Heure de départ invalide');
+    const tz = Session.getScriptTimeZone();
+    const cArr = cleanTimeStr_(arr, tz);
+    const cDep = dep ? cleanTimeStr_(dep, tz) : '';
     const mins = cDep ? calcDiffMin_(cArr, cDep) : '';
     const dur = cDep ? fmtHM_(mins) : '';
     sh.getRange(row, 4, 1, 2).setNumberFormat('@').setValues([[cArr, cDep]]);
@@ -780,8 +801,7 @@ function delPointage(row) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const sh = pointageSheet_();
-    sh.deleteRow(row);
+    pointageSheet_().deleteRow(row);
     SpreadsheetApp.flush();
     return getPointage();
   } finally {
@@ -797,14 +817,15 @@ function addRepos(dateStr, note) {
     const tz = Session.getScriptTimeZone();
     const dt = parseDateInput_(dateStr);
     if (!dt) throw new Error('Date invalide');
+    const mins = 480;
     const nextRow = sh.getLastRow() + 1;
     sh.getRange(nextRow, 1, 1, 2).setNumberFormat('@');
     sh.getRange(nextRow, 1, 1, 5).setValues([[
       Utilities.formatDate(dt, tz, 'dd/MM/yyyy'),
       jourCourt_(dt),
-      REPOS_MIN,
-      fmtHM_(REPOS_MIN),
-      String(note || '').trim()
+      mins,
+      fmtHM_(mins),
+      String(note || 'Récupération').trim()
     ]]);
     SpreadsheetApp.flush();
     return getPointage();
@@ -817,11 +838,265 @@ function delRepos(row) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const sh = reposSheet_();
-    sh.deleteRow(row);
+    reposSheet_().deleteRow(row);
     SpreadsheetApp.flush();
     return getPointage();
   } finally {
     lock.releaseLock();
   }
+}
+
+// ---------- Planning Hebdomadaire (PDF) & Programme du Jour (Image) ----------
+function planningSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName('Planning');
+  if (!sh) {
+    sh = ss.insertSheet('Planning');
+    sh.appendRow(['Clé', 'Valeur', 'MisÀJour']);
+  }
+  return sh;
+}
+
+function planningFolder_() {
+  const it = DriveApp.getFoldersByName('RCSC Plannings');
+  return it.hasNext() ? it.next() : DriveApp.createFolder('RCSC Plannings');
+}
+
+function setPlanningKey_(sh, key, val, upd) {
+  const rows = sh.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0] || '').trim() === key) {
+      sh.getRange(i + 1, 2, 1, 2).setValues([[val, upd]]);
+      return;
+    }
+  }
+  sh.appendRow([key, val, upd]);
+}
+
+function getPlanning() {
+  const sh = planningSheet_();
+  const rows = sh.getDataRange().getValues();
+  const map = {};
+  for (let i = 1; i < rows.length; i++) {
+    const k = String(rows[i][0] || '').trim();
+    if (k) map[k] = { val: String(rows[i][1] || ''), upd: String(rows[i][2] || '') };
+  }
+  let semaine = null;
+  if (map.weekJson && map.weekJson.val) {
+    try {
+      semaine = JSON.parse(map.weekJson.val);
+      const todayFr = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'][new Date().getDay()];
+      if (semaine && semaine.jours) {
+        semaine.jours.forEach(j => { j.isToday = (j.jour.toLowerCase() === todayFr.toLowerCase()); });
+      }
+    } catch (e) {}
+  }
+  const dayId = map.dayImgId ? map.dayImgId.val : '';
+  return {
+    semaine: semaine,
+    jourImg: dayId ? {
+      dataUrl: 'https://drive.google.com/thumbnail?id=' + dayId + '&sz=w1600',
+      date: map.dayDate ? map.dayDate.val : (map.dayImgId ? map.dayImgId.upd : '')
+    } : null
+  };
+}
+
+function savePlanningJour(dataUrl, dateStr) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = planningSheet_();
+    const tz = Session.getScriptTimeZone();
+    const upd = Utilities.formatDate(new Date(), tz, 'dd/MM HH:mm');
+    if (!dataUrl) {
+      setPlanningKey_(sh, 'dayImgId', '', upd);
+      setPlanningKey_(sh, 'dayDate', '', upd);
+      SpreadsheetApp.flush();
+      return;
+    }
+    const rawB64 = String(dataUrl).replace(/^data:[^;]+;base64,/, '');
+    const bytes = Utilities.base64Decode(rawB64);
+    const nom = 'Programme_Jour_' + Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd_HH-mm') + '.jpg';
+    const blob = Utilities.newBlob(bytes, 'image/jpeg', nom);
+    const file = planningFolder_().createFile(blob);
+    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+    setPlanningKey_(sh, 'dayImgId', file.getId(), upd);
+    setPlanningKey_(sh, 'dayDate', dateStr || upd, upd);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function clearPlanningSemaine() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = planningSheet_();
+    const upd = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM HH:mm');
+    setPlanningKey_(sh, 'weekJson', '', upd);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function savePlanningParsed(items, fileName, base64Pdf) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const tz = Session.getScriptTimeZone();
+    const now = new Date();
+    const cleanName = String(fileName || ('Planning_Semaine_' + Utilities.formatDate(now, tz, 'yyyy-MM-dd') + '.pdf'));
+
+    if (base64Pdf) {
+      try {
+        const bytes = Utilities.base64Decode(String(base64Pdf));
+        const pdfBlob = Utilities.newBlob(bytes, 'application/pdf', cleanName);
+        planningFolder_().createFile(pdfBlob);
+      } catch (e) {}
+    }
+
+    const parsed = parseRcscWeekItems_(items || [], cleanName);
+    const sh = planningSheet_();
+    const upd = Utilities.formatDate(now, tz, 'dd/MM HH:mm');
+    setPlanningKey_(sh, 'weekJson', JSON.stringify(parsed), upd);
+    SpreadsheetApp.flush();
+    return { semaine: parsed };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function parseRcscWeekItems_(items, fileName) {
+  const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+  const MOIS_FR = ['jan', 'fév', 'mar', 'avr', 'mai', 'juin', 'juil', 'aoû', 'sep', 'oct', 'nov', 'déc'];
+  const todayFr = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'][new Date().getDay()];
+
+  const jours = JOURS.map(j => ({
+    jour: j,
+    date: '',
+    sousTitre: '',
+    match: false,
+    isToday: j === todayFr,
+    events: []
+  }));
+
+  let titreSemaine = String(fileName || '').replace(/\.pdf$/i, '').trim();
+  const fnDateMatch = titreSemaine.match(/^(\d{4})\.(\d{2})\.(\d{2})\s*-\s*\d{4}\.\d{2}\.\d{2}\s*-\s*(.+)$/);
+  if (fnDateMatch) {
+    const startDt = new Date(Number(fnDateMatch[1]), Number(fnDateMatch[2]) - 1, Number(fnDateMatch[3]), 12, 0, 0);
+    titreSemaine = fnDateMatch[4].replace(/_\d+$/, '').trim();
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(startDt.getTime() + i * 86400000);
+      jours[i].date = d.getDate() + '/' + MOIS_FR[d.getMonth()];
+    }
+  }
+
+  const titleItem = items.find(it => /RCSC\s+SEMAINE/i.test(it.text));
+  if (titleItem) titreSemaine = titleItem.text;
+
+  const dayAnchors = [];
+  items.forEach(it => {
+    const idx = JOURS.findIndex(j => new RegExp('^' + j + '\\b', 'i').test(it.text));
+    if (idx >= 0 && !dayAnchors.some(a => a.dIdx === idx)) {
+      dayAnchors.push({ dIdx: idx, x: it.x, y: it.y, w: it.w || 40, raw: it.text });
+      const sub = it.text.replace(new RegExp('^' + JOURS[idx] + '\\s*[-–]?\\s*', 'i'), '').trim();
+      if (sub) jours[idx].sousTitre = sub;
+      if (/match/i.test(it.text)) jours[idx].match = true;
+    }
+  });
+  dayAnchors.sort((a, b) => a.x - b.x);
+
+  if (dayAnchors.length >= 5) {
+    const centers = dayAnchors.map(a => ({ dIdx: a.dIdx, cx: a.x + (a.w / 2), y: a.y }));
+    const avgColW = (centers[centers.length - 1].cx - centers[0].cx) / (centers.length - 1);
+    const cols = centers.map((c, i) => ({
+      dIdx: c.dIdx,
+      minX: i === 0 ? (c.cx - avgColW * 0.55) : (centers[i - 1].cx + c.cx) / 2,
+      maxX: i === centers.length - 1 ? (c.cx + avgColW * 0.55) : (c.cx + centers[i + 1].cx) / 2
+    }));
+
+    const headerY = Math.max(...dayAnchors.map(a => a.y));
+    const pmItem = items.find(it => /^PM$/i.test(it.text.trim()));
+    const pmY = pmItem ? pmItem.y : -9999;
+
+    const byDay = Array.from({ length: 7 }, () => []);
+    items.forEach(it => {
+      if (it.y >= headerY - 4) return;
+      if (/^(DATE|AM|PM|JOUR|PROGRAMME)$/i.test(it.text.trim())) return;
+      if (/RCSC\s+SEMAINE/i.test(it.text)) return;
+      const itemCx = it.x + ((it.w || 0) / 2);
+      const col = cols.find(c => itemCx >= c.minX && itemCx < c.maxX);
+      if (!col) return;
+      if (/^\d{1,2}\/[a-zA-Zéû0-9\.]{2,5}$/.test(it.text.trim())) {
+        jours[col.dIdx].date = it.text.trim();
+        return;
+      }
+      byDay[col.dIdx].push(it);
+    });
+
+    byDay.forEach((list, dIdx) => {
+      if (!list.length) return;
+      list.sort((a, b) => b.y - a.y);
+      const visualRows = [];
+      list.forEach(it => {
+        const last = visualRows[visualRows.length - 1];
+        if (last && Math.abs(last.y - it.y) <= 7) {
+          last.parts.push(it);
+          last.y = (last.y + it.y) / 2;
+        } else {
+          visualRows.push({ y: it.y, parts: [it] });
+        }
+      });
+
+      const timeRe = /^(\d{1,2}[hH:]\d{2})$/;
+      const inlineTimeRe = /^(\d{1,2}[hH:]\d{2})\s+(.+)$/;
+      let curEvt = null, lastY = null;
+
+      visualRows.forEach(r => {
+        r.parts.sort((a, b) => a.x - b.x);
+        const rowText = r.parts.map(p => p.text).join(' ').replace(/\s+/g, ' ').trim();
+        if (!rowText) return;
+        let periode = (pmY > -9000 && r.y <= pmY + 12) ? 'PM' : 'AM';
+        const timePart = r.parts.find(p => timeRe.test(p.text.trim()));
+        const inlineMatch = !timePart ? rowText.match(inlineTimeRe) : null;
+        const bigGap = (lastY !== null && (lastY - r.y) > 22);
+        lastY = r.y;
+
+        if (timePart || inlineMatch) {
+          if (curEvt) {
+            if (!curEvt.texte) curEvt.texte = curEvt.heure;
+            jours[dIdx].events.push(curEvt);
+          }
+          let rawH = timePart ? timePart.text.trim() : inlineMatch[1];
+          let h = rawH.replace(':', 'h').toLowerCase();
+          if (pmY <= -9000 && parseInt(h, 10) >= 13) periode = 'PM';
+          let txt = timePart
+            ? r.parts.filter(p => p !== timePart).map(p => p.text).join(' · ').trim()
+            : inlineMatch[2].trim();
+          if (/kick-?off|match|vs\b/i.test(txt)) jours[dIdx].match = true;
+          curEvt = { periode, heure: h, texte: txt };
+        } else {
+          if (/kick-?off|match|vs\b/i.test(rowText)) jours[dIdx].match = true;
+          if (curEvt && !bigGap && !/^(OFF|REPOS|CONGÉ|\+)$/i.test(rowText)) {
+            curEvt.texte = curEvt.texte ? (curEvt.texte + ' · ' + rowText) : rowText;
+          } else {
+            if (curEvt) {
+              if (!curEvt.texte) curEvt.texte = curEvt.heure;
+              jours[dIdx].events.push(curEvt);
+            }
+            curEvt = { periode, heure: '', texte: rowText };
+          }
+        }
+      });
+
+      if (curEvt) {
+        if (!curEvt.texte) curEvt.texte = curEvt.heure;
+        jours[dIdx].events.push(curEvt);
+      }
+    });
+  }
+
+  return { titre: titreSemaine || 'Planning de la semaine', jours };
 }
