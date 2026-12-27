@@ -479,7 +479,12 @@ function api(fn, ...args) {
       ko(err);
     });
     garde = setTimeout(echec, 60000, 'NetworkError'); // une réponse qui n'arrive jamais bloquerait la file d'envoi
-    google.script.run.withSuccessHandler(fin(v => { setOffline(false); ok(v); })).withFailureHandler(echec)[fn](...args);
+    const runner = google.script.run.withSuccessHandler(fin(v => { setOffline(false); ok(v); })).withFailureHandler(echec);
+    if (typeof runner[fn] !== 'function') {
+  echec(new Error('Fonction introuvable dans Code.gs : ' + fn));
+  return;
+}
+runner[fn](...args);
   });
 }
 function setOffline(v) {
@@ -943,7 +948,7 @@ const V = {
 
   floc: {
     tab: 'floc', title: () => 'Flocages', res: () => [R.floc],
-    open: () => '<div class="tool" id="tool" hidden><div class="head" id="head"></div></div><div id="done"></div><div id="list"></div><div class="dock"><button class="btn gold grow" data-act="pick">' + ic('plus', 20, 2.5) + 'Ajouter des flocages</button></div><div class="end" id="fin" hidden><button class="btn txt" data-act="vider">Vider la liste</button></div>',
+    open: () => '<div class="tool" id="tool" hidden><div class="head" id="head"></div></div><div id="done"></div><div id="list"></div><div class="dock"><button class="btn gold grow" data-act="pick">' + ic('plus', 20, 2.5) + 'Ajouter des flocages</button><button class="btn" data-act="flCopy" aria-label="Copier la liste">' + ic('copy', 20) + '</button></div><div class="end" id="fin" hidden><button class="btn txt" data-act="vider">Vider la liste</button></div>',
     draw() {
       const d = R.floc.data;
       if (!d) { $('list').innerHTML = pasEncore(R.floc, 68); return; }
@@ -971,7 +976,7 @@ const V = {
       if (!d || !R.floc.at) { $('list').innerHTML = pasEncore(R.floc, 72); return; }
       if (!flEnCours()) { flSel = {}; d.items.forEach(i => { const k = cle(i.joueur, i.maillot, i.choix); flSel[k] = (flSel[k] || 0) + 1; }); }
       const mots = plat(flQ).split(/\s+/).filter(Boolean);
-      const js = d.joueurs.filter(j => (flM !== 'Vert' || j.gardien) && mots.every(m => plat(j.nom + ' ' + j.numero).includes(m)));
+      const js = d.joueurs.filter(j => (flM === 'Vert' ? j.gardien : (flM === 'Doré' || !j.gardien)) && mots.every(m => plat(j.nom + ' ' + j.numero).includes(m)));
       $('list').innerHTML = js.map(j => ['', ...(j.autres || [])].map((c, i) => {
         const n = flSel[cle(j.nom, flM, c)] || 0, t = c || tailleDe(j, flM);
         return `<div class="row pl"><b class="no num">${i ? '' : esc(j.numero)}</b><span class="n"><span class="nm">${esc(j.nom)}</span><span class="x"><b class="num">${esc(t)}</b>${j.u21 ? '<span class="u21">Cacher Unibet</span>' : ''}</span></span>${pas(j.nom, c, n, t)}</div>`;
@@ -1185,7 +1190,7 @@ const GUIDE = `<h3 id="g-linge">Lavage</h3><p>Pompes auto et perles.</p><dl>
 <h3 id="g-lists">Au retour d’un match tardif</h3><p>Le soir : Vanish et première tournée des maillots blancs. Le lendemain : pliage et rangement.</p>
 <p>Inutile de vérifier les capteurs GPS ou de fouiller les poches, sauf consigne contraire.</p>
 <h3 id="g-heures">Fermeture du soir</h3><p>Éteins les 2 machines à laver et toutes les lumières. Ferme la salle de stockage et les 2 portes du lavoir.</p>
-<p class="ver">Version 26.0</p>`;
+<p class="ver">Version 29.4</p>`;
 
 /* ---------- Actions ---------- */
 const acts = {
@@ -1283,6 +1288,23 @@ const acts = {
   pick() { flQ = ''; go('pick'); },
   maillot(d) { flM = d.m; V.pick.draw(); },
   flReste() { flReste = !flReste; V.floc.draw(); },
+  flCopy() {
+  const restants = (R.floc.data && R.floc.data.items || []).filter(i => !i.fait);
+  if (!restants.length) return snack('Aucun flocage en attente', { ko: true });
+  const counts = {};
+  const ordre = [];
+  restants.forEach(it => {
+    const nom = String(it.nomFloc || it.joueur || '').trim();
+    if (!nom) return;
+    if (!counts[nom]) { counts[nom] = 0; ordre.push(nom); }
+    counts[nom]++;
+  });
+  const lignes = ordre.map(nom => {
+    const n = counts[nom];
+    return nom + ' ' + n + ' maillot' + (n > 1 ? 's' : '');
+  });
+  copie(lignes.join('\n'));
+  },
   floq(d, el) {
     const s = el.parentNode, nom = s.dataset.nom, c = s.dataset.c, k = cle(nom, flM, c);
     const n = flSel[k] = Math.max(0, (flSel[k] || 0) + Number(d.step));
